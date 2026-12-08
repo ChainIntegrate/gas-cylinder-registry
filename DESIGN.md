@@ -300,7 +300,13 @@ and the relayer no longer use it, and its demo register no longer opens in the p
 Details: [relayer/README.md](relayer/README.md).
 
 - `POST /gcr/document` (a phone's document, with its e-mail), `POST /gcr/owner` (an owner operation, an
-  owner's correction, a cancellation by a phone or the owner), `GET /gcr/status?hash=…`, `GET /gcr/info`.
+  owner's correction, a cancellation by a phone or the owner), `POST /gcr/rpc` (the app's and the pages'
+  reads), `GET /gcr/status?hash=…`, `GET /gcr/info`.
+- **Its node**: ChainIntegrate's LUKSO node, with an access token for this service (`rpcFile`), as
+  supplier-trust-registry and traceability-registry. The app and the pages never reach a node directly:
+  `/gcr/rpc` forwards only reads (closed lists of methods and contracts: the factory and its registers,
+  bounded log ranges, a per-IP budget), so the node's token stays on the server and the node does not see
+  the phones' and the offices' addresses.
 - It accepts only registers of the configured factory and signers that are the owner or an operator
   (the owner only for a correction), simulates first (the register's refusal comes back by name and
   nothing is sent), sends one transaction at a time, returns the same transaction for the same
@@ -343,6 +349,9 @@ Details: [relayer/README.md](relayer/README.md).
   changed meanwhile, the signature expired) can be made again from the cylinders' current state. A
   waiting document can be cancelled: the phone signs `CancelNonces` for its parts not sent yet (it needs
   the network), so that it can never be recorded.
+- **A register no longer in use** (the version 1 demo, or an earlier factory's): at start the app checks
+  that its register is the factory's; if not, it says so and offers "Set up again", which erases the
+  phone's key and what it kept (0.3.1).
 - **A new data key**: when the owner replaced the data key, the app asks for the new password at the
   next opening and keeps its documents to send; the key epoch and ring are kept for working offline.
 - **Keys** (`DeviceKeyPlugin.java`): the phone key and the data key, each encrypted under its own
@@ -389,9 +398,6 @@ Universal Profile.
 - **Export to the management software**: the admin page downloads the register as CSV (cylinders,
   movements, documents, customers); a format matching the supplier's management software is to agree
   with them.
-- **A phone set up on a register no longer in use** (the version 1 demo): the next app update checks at
-  start that the register is the factory's in use and offers "Set up again", which erases the phone's key
-  and data. Today: clear the app's data in Android's settings.
 - **Cancelling a lost phone's waiting documents**: the owner can cancel signatures only by their nonces,
   which only the phone knows; revoking the phone is what stops its documents.
 - From the external review (2026-11-13, [docs/security-review-2026-11.md](docs/security-review-2026-11.md)):

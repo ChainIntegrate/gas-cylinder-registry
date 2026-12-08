@@ -131,9 +131,40 @@ async function start() {
   const setup = store.get("gcr.setup");
   const st = await app.native.deviceKey.status();
   app.phone = st.address || null;
-  if (setup) app.reg = new L.Registry({ provider: app.provider, address: setup.registry, fromBlock: setup.fromBlock });
+  if (setup) {
+    // A phone set up on a register this app no longer serves (the version 1 demo, or a register of an
+    // earlier factory): it is said, and the phone can be set up again. Without network: go on.
+    try {
+      const factory = new Contract(CONFIG.factory, ["function isRegistry(address) view returns (bool)"], app.provider);
+      if (!(await factory.isRegistry(setup.registry))) return setView("stale");
+    } catch {
+      /* no network: checked at the next start */
+    }
+    app.reg = new L.Registry({ provider: app.provider, address: setup.registry, fromBlock: setup.fromBlock });
+  }
   if (setup && st.exists && st.hasDataKey) return setView("unlock");
   setView("setup");
+}
+
+/** A register no longer in use: "Set up again" erases this phone's key and what it kept. */
+function viewStale() {
+  const tx = t();
+  return [
+    h("h2", {}, tx.staleTitle),
+    note(tx.staleIntro, "warn"),
+    btn(tx.setupAgain, async () => {
+      if (!window.confirm(tx.setupAgainConfirm)) return;
+      try {
+        await app.native.deviceKey.remove();
+      } finally {
+        app.vault.wipe();
+        store.del("gcr.setup");
+        store.del("gcr.keyring");
+        Object.assign(app, { reg: null, phone: null, settings: null, cps: [], doc: null, check: null, result: null, authorized: false });
+        setView("setup", { msg: { text: tx.setupAgainDone, cls: "ok" } });
+      }
+    }, "primary big"),
+  ];
 }
 
 /** Asks the relayer for the latest released app; a newer one shows a notice with its download link. */
@@ -938,6 +969,7 @@ function render() {
     outbox: viewOutbox,
     check: viewCheck,
     newKey: viewNewKey,
+    stale: viewStale,
   };
   const parts = [
     h(

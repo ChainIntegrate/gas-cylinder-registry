@@ -119,8 +119,8 @@ node scripts/build-admin.js      # admin/www: index.html, operator.html, their s
 `admin/www` is committed: the server serves it from its clone (`/var/www/gas-cylinder-registry`) with no
 build, so a change to the page is `build-admin`, commit, push, then `git pull` on the server. The site
 (page and relayer under `/gcr/`) is described in [DEPLOY.md](../DEPLOY.md), its nginx files are in
-`tools/nginx/`. The page connects only to LUKSO's public node and to its own site (its
-Content-Security-Policy allows nothing else).
+`tools/nginx/`. The page connects only to its own site: it reads the chain through the relayer's
+`/gcr/rpc`, which forwards to ChainIntegrate's node (its Content-Security-Policy allows nothing else).
 
 ## Test
 

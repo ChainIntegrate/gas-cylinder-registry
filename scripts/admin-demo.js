@@ -82,7 +82,7 @@ async function main() {
   const relayerServer = createRelayer({
     provider,
     wallet: relayerSigner,
-    config: { chainId: Number(chainId), factory: f.address, allowedOrigins, limits: { perIpPerMinute: 1000 } },
+    config: { chainId: Number(chainId), factory: f.address, rpc: RPC, allowedOrigins, limits: { perIpPerMinute: 1000, rpcPerIpPerMinute: 100000 } }, // the page reads through /gcr/rpc
     sendMail: async (m) => mails.push(m),
     logger: () => {},
   }).server;
@@ -90,7 +90,7 @@ async function main() {
   const relayerUrl = `http://127.0.0.1:${relayerServer.address().port}`;
 
   const cfg = path.join(os.tmpdir(), `gcr-admin-config-${process.pid}.json`);
-  fs.writeFileSync(cfg, JSON.stringify({ rpc: RPC, chainId: Number(chainId), relayer: relayerUrl, factory: f.address, factoryBlock: f.block }));
+  fs.writeFileSync(cfg, JSON.stringify({ rpc: `${relayerUrl}/gcr/rpc`, chainId: Number(chainId), relayer: relayerUrl, factory: f.address, factoryBlock: f.block }));
   execFileSync("node", [path.join(__dirname, "build-admin.js")], { env: { ...process.env, GCR_ADMIN_CONFIG: cfg }, stdio: "inherit" });
   const web = await serve(path.join(__dirname, "..", "admin", "www"));
   const pageUrl = `http://127.0.0.1:${web.address().port}/`;

@@ -105,7 +105,7 @@ repository's assessment where it differs and the item of the first verification 
 | F12 | Medium | Owner | Release integrity: APK signer and provenance not established, distribution outside a store | R-06, X-04 | Open |
 | F13 | Medium | Info | Recovery and handover need a company process: who keeps each recovery item; after a handover, phones and data key carried over | N-04, U-09 | Open |
 | F16 | Low | Low | A document's year from the phone's time zone | A10 (rest) | Open |
-| F17 | Medium | Low | Register discovery and history reads scan logs with unbounded batches; one node failure stops the view; growth | DESIGN §10 "Scale" | Open |
+| F17 | Medium | Low | Register discovery and history reads scan logs with unbounded batches; one node failure stops the view; growth. From 0.3.1 the reads go through the relayer's proxy to ChainIntegrate's node (bounded ranges, a per-IP budget), no longer to the public node | DESIGN §10 "Scale" | Open (partly) |
 | F18 | Low | Low | The app's lock clears the keys but not the register's read cache; late reads after a lock | | Open |
 | F19 | Low | Info | Rate limits and client identity rely on the reverse proxy and loopback-only services (as configured) | | Operational |
 | F20 | Medium | Low | Descriptions: no version 2 demo register yet; test-date warnings to be presented as an aid, the 10-year default not as a verified expiry | | Open |

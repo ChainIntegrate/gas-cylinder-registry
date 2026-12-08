@@ -21,6 +21,7 @@ operation.
 | `GET /gcr/info` | | `{ relayer, chainId, factory, balance, mail, limits, app? }`; `app: { version, url }` is the latest released app, when announced ([below](#announce-a-new-app-release)) |
 | `POST /gcr/document` | `{ registry, payload, signer, validity: { nonce, validFrom, deadline }, signature, mail?, mailSignature? }` (a phone's document; `payload` with its `manifest`) | `{ hash }`, or `{ error, detail? }` with 4xx |
 | `POST /gcr/owner` | `{ registry, method, args }`, `method` one of `setOperatorSigned`, `setDataSigned`, `transferOwnershipSigned`, `cancelOwnershipTransferSigned`, `acceptOwnershipSigned`, `cancelNoncesSigned` (by a phone for itself, or by the owner), `recordDocument` (the owner's corrections only) | `{ hash }`, or `{ error, detail? }` |
+| `POST /gcr/rpc` | a JSON-RPC request or a batch (at most 50) | the node's answer, or 403 / 429. The app's and the pages' reads: forwarded to the node of `rpcFile` |
 | `GET /gcr/status?hash=0x…` | | `{ state: pending/confirmed/failed, blockNumber, mail: none/pending/sent/failed/not_sent }` for the transactions it sent (the last 5,000) |
 
 Version 2 of the contracts (DESIGN.md §6–7). Numbers (the validity's, owner arguments) are decimal strings. `detail.error` names the
@@ -127,6 +128,17 @@ curl -s https://gastrace.chainintegrate.it/gcr/info
 For an owner that uses ChainIntegrate's command-line tools with a key file, set
 `"relayer": "https://gastrace.chainintegrate.it"` in their config file (`gcr-v2.json`): owner operations then go
 through the relayer too.
+
+## The read proxy (`/gcr/rpc`)
+
+The app, the admin page and the operator page read the chain only through `/gcr/rpc`, so that the node's
+URL and its access token stay in `/etc/gcr-relayer/rpc-url` and the node never sees the phones' and the
+offices' addresses (as supplier-trust-registry's `/api/rpc`). It forwards only read methods
+(`eth_chainId`, `net_version`, `eth_blockNumber`, `eth_call`, `eth_getLogs`, `eth_getTransactionReceipt`,
+`eth_getBlockByNumber`/`ByHash` without transactions, `eth_getCode`); `eth_call` and `eth_getLogs` only
+on the factory and its registers (an account's `supportsInterface` too, for the operator page); logs
+with one address and a numeric range under `rpcMaxLogRange` (100,000 blocks); a batch is refused whole
+if one request is. Budget: `rpcPerIpPerMinute` (3,000) requests per IP per minute.
 
 ## Handover alerts
 

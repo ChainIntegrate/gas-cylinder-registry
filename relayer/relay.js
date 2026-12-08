@@ -48,7 +48,27 @@ const DEFAULT_LIMITS = {
   maxDataBytes: 65536,
   maxBodyBytes: 700 * 1024,
   gasLimitCap: 16000000,
+  rpcPerIpPerMinute: 3000, // read requests through /gcr/rpc (each request of a batch counts)
+  rpcMaxBatch: 50,
+  rpcMaxLogRange: 100000, // blocks per eth_getLogs
 };
+
+// /gcr/rpc: the app's and the pages' reads, forwarded to ChainIntegrate's node (its URL and token stay on
+// the server). A closed list of read methods, as supplier-trust-registry's /api/rpc: no transactions,
+// calls and logs only on the factory and its registers (and, for the operator page, an account's
+// supportsInterface), log ranges bounded, a per-IP budget.
+const RPC_METHODS = new Set([
+  "eth_chainId",
+  "net_version",
+  "eth_blockNumber",
+  "eth_call",
+  "eth_getLogs",
+  "eth_getTransactionReceipt",
+  "eth_getBlockByNumber",
+  "eth_getBlockByHash",
+  "eth_getCode",
+]);
+const SUPPORTS_INTERFACE = "0x01ffc9a7";
 
 class Refused extends Error {
   constructor(message, status = 400, extra) {
@@ -353,6 +373,85 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
     }
   }
 
+  // --- the read proxy (/gcr/rpc) ---
+
+  const rpcHits = new Map(); // ip -> [timestamps]
+  function rpcLimit(ip, n) {
+    const now = Date.now();
+    const hits = (rpcHits.get(ip) || []).filter((t) => now - t < 60000);
+    if (hits.length + n > limits.rpcPerIpPerMinute) throw new Refused("too many requests, wait a minute", 429);
+    for (let i = 0; i < n; i++) hits.push(now);
+    rpcHits.set(ip, hits);
+    if (rpcHits.size > 10000) rpcHits.clear();
+  }
+
+  const isHexBlock = (v) => typeof v === "string" && /^0x[0-9a-fA-F]{1,16}$/.test(v);
+  async function allowedTarget(address) {
+    if (!isAddress(address)) return false;
+    if (getAddress(address) === getAddress(config.factory)) return true;
+    try {
+      await checkRegistry(address);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Why a read request is refused, or null. */
+  async function rpcRejection(r) {
+    if (!r || typeof r !== "object" || r.jsonrpc !== "2.0" || typeof r.method !== "string") return "invalid request";
+    if (!RPC_METHODS.has(r.method)) return "method not allowed";
+    const p = Array.isArray(r.params) ? r.params : [];
+    if (r.method === "eth_call") {
+      const call = p[0];
+      if (!call || typeof call.to !== "string" || typeof call.data !== "string") return "invalid call";
+      try {
+        if (call.value && BigInt(call.value) !== 0n) return "invalid call";
+      } catch {
+        return "invalid call";
+      }
+      if (await allowedTarget(call.to)) return null;
+      // The operator page asks whether an account is a Universal Profile: supportsInterface only.
+      if (call.data.slice(0, 10).toLowerCase() === SUPPORTS_INTERFACE && call.data.length === 10 + 64) return null;
+      return "contract not allowed";
+    }
+    if (r.method === "eth_getLogs") {
+      const f = p[0];
+      if (!f || typeof f !== "object" || typeof f.address !== "string" || f.blockHash !== undefined) return "logs: one address and a block range";
+      if (!(await allowedTarget(f.address))) return "contract not allowed";
+      if (!isHexBlock(f.fromBlock) || !isHexBlock(f.toBlock)) return "logs: numeric block range";
+      const range = Number(BigInt(f.toBlock) - BigInt(f.fromBlock));
+      if (range < 0 || range >= limits.rpcMaxLogRange) return `logs: at most ${limits.rpcMaxLogRange} blocks`;
+      return null;
+    }
+    if (r.method === "eth_getBlockByNumber" || r.method === "eth_getBlockByHash") {
+      if (p[1] !== false) return "blocks without their transactions only";
+      return null;
+    }
+    return null;
+  }
+
+  async function postRpc(body, ip) {
+    const batch = Array.isArray(body);
+    const list = batch ? body : [body];
+    if (!list.length || list.length > limits.rpcMaxBatch) throw new Refused(`1 to ${limits.rpcMaxBatch} requests`);
+    rpcLimit(ip, list.length);
+    const refused = [];
+    for (const r of list) {
+      const why = await rpcRejection(r);
+      if (why) refused.push({ jsonrpc: "2.0", id: r && r.id !== undefined ? r.id : null, error: { code: -32601, message: why } });
+    }
+    if (refused.length) return { status: 403, body: batch ? refused : refused[0] };
+    let res;
+    try {
+      res = await fetch(config.rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      return { status: res.status, body: await res.json() };
+    } catch (e) {
+      log(`rpc proxy: ${e.message}`);
+      return { status: 502, body: { jsonrpc: "2.0", id: batch ? null : body.id ?? null, error: { code: -32000, message: "node not reachable" } } };
+    }
+  }
+
   // --- handover alerts (DESIGN.md §7, review A01 / X-01) ---
   // A register's ownership transfer can be accepted only 3 days after it starts. Whoever starts it (through
   // this relayer or with their own LYX), the relayer sees OwnershipTransferStarted on the chain and e-mails
@@ -556,6 +655,17 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
       if (req.method === "GET" && url.pathname === "/gcr/status") {
         const t = txs.get(String(url.searchParams.get("hash") || "").toLowerCase()) || txs.get(String(url.searchParams.get("hash") || ""));
         return t ? send(200, t) : send(404, { error: "unknown transaction" });
+      }
+      if (req.method === "POST" && url.pathname === "/gcr/rpc") {
+        let body;
+        try {
+          body = JSON.parse(await readBody(req));
+        } catch (e) {
+          if (e instanceof Refused) throw e;
+          throw new Refused("body is not JSON");
+        }
+        const out = await postRpc(body, ip);
+        return send(out.status, out.body);
       }
       if (req.method === "POST" && (url.pathname === "/gcr/document" || url.pathname === "/gcr/owner")) {
         let body;

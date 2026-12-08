@@ -34,9 +34,10 @@ at the top right. It speaks plain words only: cylinders, delivery notes, custome
   from their current state, to check and send (review A12). A document too large for one send is
   refused before signing: split it in two.
 
-From 0.3.0 the app works with version 2 registers only (DESIGN.md §6). A phone set up on the version 1
-demo register is set up again: clear the app's data in Android's settings, then the setup below (the
-next update will offer this from the app).
+From 0.3.0 the app works with version 2 registers only (DESIGN.md §6). From 0.3.1 a phone set up on a
+register the app no longer serves (the version 1 demo) says so at start and offers "Set up again", which
+erases its key and its data; then the setup below. The app reads the chain through the relayer
+(`https://gastrace.chainintegrate.it/gcr/rpc`), never a node directly.
 
 ## Install
 

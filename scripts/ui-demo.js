@@ -54,7 +54,8 @@ async function main() {
   const mails = [];
   const allowedOrigins = []; // the page's origin, added once its server runs
   // No release announced at first: the notice is checked at the end (step 5), when one is.
-  const relayerConfig = { chainId: Number((await provider.getNetwork()).chainId), factory: f.address, allowedOrigins, limits: { perIpPerMinute: 1000 } };
+  // The app reads through the relayer's proxy (/gcr/rpc), as in production.
+  const relayerConfig = { chainId: Number((await provider.getNetwork()).chainId), factory: f.address, rpc: RPC, allowedOrigins, limits: { perIpPerMinute: 1000, rpcPerIpPerMinute: 100000 } };
   const relayerServer = createRelayer({
     provider,
     wallet: relayerSigner,
@@ -76,7 +77,7 @@ async function main() {
 
   // The app, built for the local chain and relayer.
   const cfg = path.join(os.tmpdir(), `gcr-app-config-${process.pid}.json`);
-  fs.writeFileSync(cfg, JSON.stringify({ rpc: RPC, chainId: Number((await provider.getNetwork()).chainId), relayer: relayerUrl, factory: f.address }));
+  fs.writeFileSync(cfg, JSON.stringify({ rpc: `${relayerUrl}/gcr/rpc`, chainId: Number((await provider.getNetwork()).chainId), relayer: relayerUrl, factory: f.address }));
   execFileSync("node", [path.join(__dirname, "build-app.js")], { env: { ...process.env, GCR_APP_CONFIG: cfg }, stdio: "inherit" });
   const web = await serve(path.join(__dirname, "..", "app", "www"));
   const appUrl = `http://127.0.0.1:${web.address().port}/`;
@@ -87,6 +88,11 @@ async function main() {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const reads = { proxy: 0, direct: 0 };
+  page.on("request", (q) => {
+    if (q.url().endsWith("/gcr/rpc")) reads.proxy++;
+    else if (q.url().startsWith(RPC)) reads.direct++;
+  });
 
   // The simulated native side: the phone key (a wallet here) and the camera (a queue of codes).
   let created = false;
@@ -304,13 +310,33 @@ async function main() {
   const ar301State = (await readBack.readCylinder("AR-301")).state;
   const afterWipe = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("gcr.") && k !== "gcr.lang"));
 
+  const removedOnRevoke = removed;
+
+  // 8. A phone set up on a register the app no longer serves (the version 1 demo): it says so and is set
+  // up again, its key and data erased.
+  created = true;
+  dataKey = "0x" + "11".repeat(32);
+  removed = false;
+  await page.evaluate((a) => localStorage.setItem("gcr.setup", JSON.stringify({ registry: a, fromBlock: 0 })), ethers.Wallet.createRandom().address);
+  page.on("dialog", (d) => d.accept());
+  await page.reload();
+  await see("Registro non più in uso");
+  await shot("stale");
+  await click("Configura di nuovo");
+  await see("ora configura il telefono con il titolare");
+  const staleReset = removed && (await page.evaluate(() => localStorage.getItem("gcr.setup"))) === null;
+
+  const relayerRpcUsed = reads.proxy > 0 && reads.direct === 0;
+
   // Results
   const mail = mails[0]; // the delivery note of step 3
   const checks = [
     ["update notice links the release", updateLink === NEWER.url],
     ["nothing readable stored on the phone (A09)", stored.length > 0 && !/Officina|example\.com|AR-300/.test(stored) && /gcrv1:/.test(stored)],
     ["locked after 10 minutes unused (A09)", /Sblocca/.test(lockedText) && !/Consegna \/ ritiro/.test(lockedText)],
-    ["a revoked phone erases its key and data (A09)", removed && afterWipe.length === 0],
+    ["a revoked phone erases its key and data (A09)", removedOnRevoke && afterWipe.length === 0],
+    ["a phone on a register no longer in use is set up again, its key erased", staleReset],
+    ["the app reads through the relayer's proxy only", relayerRpcUsed],
     ["one e-mail per document (steps 3, 3b and the two refill notes)", mails.length === 4 && /2026\/119/.test(mails[1].subject) && /R-2/.test(mails[3].subject)],
     ["a cylinder back tested: the new test in its state", testedState && testedState.test && testedState.test.last === "2026-11"],
     ["a new cylinder's owner and test, as chosen", n2Info && n2Info.owner !== "supplier" && n2State && n2State.test && n2State.test.unreadable === true && ar301State && ar301State.test.due === "2033-09"],

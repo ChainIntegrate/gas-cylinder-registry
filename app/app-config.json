@@ -1,5 +1,5 @@
 {
-  "rpc": "https://rpc.mainnet.lukso.network",
+  "rpc": "https://gastrace.chainintegrate.it/gcr/rpc",
   "chainId": 42,
   "relayer": "https://gastrace.chainintegrate.it",
   "factory": "0xd60146C03f288fCeEEdB90731f162fF57F7ebdd2"

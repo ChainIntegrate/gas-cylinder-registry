@@ -44,11 +44,24 @@ async function main() {
   await account.waitForDeployment();
   const supplier = await account.getAddress();
 
+  // The page reads through the relayer's proxy (/gcr/rpc), as in production.
+  const { createRelayer } = require("../relayer/relay");
+  const allowedOrigins = []; // the page's origin, once its server runs
+  const relayerServer = createRelayer({
+    provider,
+    wallet: await provider.getSigner(accounts[1]),
+    config: { chainId: Number(chainId), factory: f.address, rpc: RPC, allowedOrigins, limits: { rpcPerIpPerMinute: 100000 } },
+    logger: () => {},
+  }).server;
+  await new Promise((res) => relayerServer.listen(0, "127.0.0.1", res));
+  const relayerUrl = `http://127.0.0.1:${relayerServer.address().port}`;
+
   const cfg = path.join(os.tmpdir(), `gcr-operator-config-${process.pid}.json`);
-  fs.writeFileSync(cfg, JSON.stringify({ rpc: RPC, chainId: Number(chainId), relayer: RPC, factory: f.address, factoryBlock: f.block }));
+  fs.writeFileSync(cfg, JSON.stringify({ rpc: `${relayerUrl}/gcr/rpc`, chainId: Number(chainId), relayer: relayerUrl, factory: f.address, factoryBlock: f.block }));
   execFileSync("node", [path.join(__dirname, "build-admin.js")], { env: { ...process.env, GCR_ADMIN_CONFIG: cfg }, stdio: "inherit" });
   const web = await serve(path.join(__dirname, "..", "admin", "www"));
   const url = `http://127.0.0.1:${web.address().port}/operator.html`;
+  allowedOrigins.push(new URL(url).origin);
 
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, locale: "it-IT" });

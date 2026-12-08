@@ -122,7 +122,9 @@ sudo nano /etc/gcr-relayer/config.json            # "factory": the address from 
 ```
 
 The RPC: ChainIntegrate's node with an access key made for this service only (as up-onboarding's), in a file
-only the service reads; or LUKSO's public node (`https://rpc.mainnet.lukso.network`) for a start.
+only the service reads. The app and the pages read through the relayer's `/gcr/rpc`, which forwards
+to this node (step 10): the public node (`https://rpc.mainnet.lukso.network`) works too, but leaves
+availability, limits and the users' addresses to it.
 
 ```bash
 sudo install -m 600 -o gcr-relayer -g gcr-relayer /dev/null /etc/gcr-relayer/rpc-url
@@ -253,6 +255,25 @@ the alerts go to (the e-mail the request came from, or the one they give) and re
 ```
 
 Then answer the request: "GasTrace is active".
+
+## 10. The read proxy and app 0.3.1
+
+From app 0.3.1 and the page of the same commit, the app and the pages read the chain only through the
+relayer (`/gcr/rpc`), which forwards to the node in `/etc/gcr-relayer/rpc-url`. On the server:
+
+```bash
+cd /var/www/gas-cylinder-registry && sudo git pull --ff-only
+(cd relayer && sudo npm ci --omit=dev)
+sudo nano /etc/gcr-relayer/rpc-url        # one line: ChainIntegrate's node URL with its token for GasTrace
+sudo systemctl restart gcr-relayer
+sleep 5; sudo journalctl -u gcr-relayer -n 3 --no-pager
+curl -s -X POST -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' https://gastrace.chainintegrate.it/gcr/rpc
+# {"jsonrpc":"2.0","id":1,"result":"0x2a"}
+```
+
+Then publish the release `v0.3.1` and announce it in `/etc/gcr-relayer/app-release.json`. Phones with
+0.3.0 keep reading LUKSO's public node until they update. A phone still set up on the version 1 demo
+register shows "Register no longer in use" and "Set up again".
 
 ## Every update
 

@@ -389,4 +389,58 @@ describe("relayer", function () {
     const x = await post("/gcr/owner", { registry: ctx.address, method: "cancelNoncesSigned", args: [stranger.address, ["7"], stranger.address, S.validityJson(v), sig] });
     expect(x.status).to.equal(403);
   });
+
+  it("forwards the app's and the pages' reads to its node, and nothing else (/gcr/rpc)", async function () {
+    // The node behind the relayer: the local chain, reached over HTTP as the configured node would be.
+    const http = require("http");
+    const upstream = http.createServer(async (req, res) => {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      const one = async (r) => ({ jsonrpc: "2.0", id: r.id, result: await ethers.provider.send(r.method, r.params || []) });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(Array.isArray(body) ? await Promise.all(body.map(one)) : await one(body)));
+    });
+    await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
+    await new Promise((res) => server.close(res));
+    const relayer = createRelayer({
+      provider: ethers.provider,
+      wallet: relayerSigner,
+      config: { chainId: 31337, factory: await factory.getAddress(), rpc: `http://127.0.0.1:${upstream.address().port}`, limits: { perIpPerMinute: 1000, rpcPerIpPerMinute: 40 } },
+      logger: () => {},
+    });
+    server = relayer.server;
+    await new Promise((res) => server.listen(0, "127.0.0.1", res));
+    base = `http://127.0.0.1:${server.address().port}`;
+
+    // An ethers provider on the proxy reads the register as the app does.
+    const p = new ethers.JsonRpcProvider(`${base}/gcr/rpc`, 31337, { staticNetwork: true });
+    const reg = new ethers.Contract(ctx.address, O.REGISTRY_ABI, p);
+    expect(await reg.owner()).to.equal(owner.address);
+    expect(await reg.isOperator(phone.address)).to.equal(true);
+    const latest = await p.getBlockNumber();
+    expect((await reg.queryFilter(reg.filters.OperatorChanged(), 0, latest)).length).to.be.greaterThan(0);
+
+    const call = (body) => post("/gcr/rpc", body);
+    // No transactions, no other contracts, no unbounded logs.
+    expect((await call({ jsonrpc: "2.0", id: 1, method: "eth_sendRawTransaction", params: ["0x00"] })).status).to.equal(403);
+    const other = ethers.Wallet.createRandom().address;
+    expect((await call({ jsonrpc: "2.0", id: 2, method: "eth_call", params: [{ to: other, data: "0x8da5cb5b" }, "latest"] })).body.error.message).to.equal("contract not allowed");
+    // An account's supportsInterface is allowed (the operator page checks a Universal Profile).
+    expect((await call({ jsonrpc: "2.0", id: 3, method: "eth_call", params: [{ to: other, data: "0x01ffc9a7" + "24871b3d".padEnd(64, "0") }, "latest"] })).status).to.equal(200);
+    expect((await call({ jsonrpc: "2.0", id: 4, method: "eth_getLogs", params: [{ address: ctx.address, fromBlock: "0x0", toBlock: "latest" }] })).status).to.equal(403);
+    expect((await call({ jsonrpc: "2.0", id: 5, method: "eth_getLogs", params: [{ fromBlock: "0x0", toBlock: "0x10" }] })).status).to.equal(403);
+    expect((await call({ jsonrpc: "2.0", id: 6, method: "eth_getLogs", params: [{ address: ctx.address, fromBlock: "0x0", toBlock: "0x186a0" }] })).status).to.equal(403);
+    // A batch with one refused request is refused whole.
+    const batch = await call([{ jsonrpc: "2.0", id: 7, method: "eth_chainId", params: [] }, { jsonrpc: "2.0", id: 8, method: "eth_accounts", params: [] }]);
+    expect(batch.status).to.equal(403);
+    // The per-IP budget.
+    let limited = null;
+    for (let i = 0; i < 50 && !limited; i++) {
+      const r = await call({ jsonrpc: "2.0", id: 9, method: "eth_chainId", params: [] });
+      if (r.status === 429) limited = r;
+    }
+    expect(limited).to.not.equal(null);
+    upstream.close();
+  });
 });
