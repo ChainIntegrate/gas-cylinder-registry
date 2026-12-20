@@ -309,7 +309,7 @@ Details: [relayer/README.md](relayer/README.md).
   reads), `GET /gcr/status?hash=…`, `GET /gcr/info`.
 - **Its node**: ChainIntegrate's LUKSO node, with an access token for this service (`rpcFile`), as
   supplier-trust-registry and traceability-registry. The app and the pages never reach a node directly:
-  `/gcr/rpc` forwards only reads (closed lists of methods and contracts: the factory and its registers,
+  `GET /gcr/profile` gives an account's public name (its LSP3 profile; the JSON read from IPFS and accepted only if it matches the hash the profile records), so that the admin page shows the account's name, never its address. `/gcr/rpc` forwards only reads (closed lists of methods and contracts: the factory and its registers,
   bounded log ranges, a per-IP budget), so the node's token stays on the server and the node does not see
   the phones' and the offices' addresses.
 - It accepts only registers of the configured factory and signers that are the owner or an operator

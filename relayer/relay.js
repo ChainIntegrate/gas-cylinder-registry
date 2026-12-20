@@ -70,6 +70,42 @@ const RPC_METHODS = new Set([
 ]);
 const SUPPORTS_INTERFACE = "0x01ffc9a7";
 
+// /gcr/profile: an account's public name (LSP3Profile), so that the pages show it instead of an address.
+// The profile's JSON is read from IPFS (ChainIntegrate's gateway, LUKSO's as a fallback) and accepted only
+// if it matches the hash the profile records.
+const LSP3_PROFILE_KEY = "0x5ef83ad9559033e6e941db7d7c495acdce616347d28e90c7ce47cbfcfcad3bc5";
+const KECCAK256_UTF8 = "6f357c6a";
+const PROFILE_GATEWAYS = ["https://ipfs.chainintegrate.it/ipfs/", "https://api.universalprofile.cloud/ipfs/"];
+
+/** A profile name as text to show: one line, no control characters, at most 64 characters. */
+function cleanProfileName(name) {
+  if (typeof name !== "string") return null;
+  const clean = name.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, "").trim().slice(0, 64);
+  return clean || null;
+}
+
+/** The URL and the keccak256 hash in a VerifiableURI value (or the older JSONURL). */
+function parseVerifiableUri(hex) {
+  const v = String(hex || "").toLowerCase().replace(/^0x/, "");
+  let method, hash, urlHex;
+  if (v.startsWith("0000") && v.length >= 16) {
+    method = v.slice(4, 12);
+    const len = parseInt(v.slice(12, 16), 16);
+    hash = "0x" + v.slice(16, 16 + len * 2);
+    urlHex = v.slice(16 + len * 2);
+  } else if (v.length > 72) {
+    method = v.slice(0, 8);
+    hash = "0x" + v.slice(8, 72);
+    urlHex = v.slice(72);
+  } else return null;
+  if (method !== KECCAK256_UTF8 || hash.length !== 66) return null;
+  try {
+    return { hash, url: Buffer.from(urlHex, "hex").toString("utf8") };
+  } catch {
+    return null;
+  }
+}
+
 class Refused extends Error {
   constructor(message, status = 400, extra) {
     super(message);
@@ -452,6 +488,60 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
     }
   }
 
+  // --- account names (/gcr/profile) ---
+
+  const profileNames = new Map(); // address -> { name, at }
+  async function fetchBytes(url) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (!res.ok) return null;
+      const b = Buffer.from(await res.arrayBuffer());
+      return b.length > 262144 ? null : b;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  async function profileName(address) {
+    if (!isAddress(address)) throw new Refused("address: not an address");
+    const a = getAddress(address);
+    const kept = profileNames.get(a);
+    if (kept && Date.now() - kept.at < 10 * 60 * 1000) return kept.name;
+    let name = null;
+    if ((await provider.getCode(a)) !== "0x") {
+      let value = "0x";
+      try {
+        value = await new Contract(a, ["function getData(bytes32) view returns (bytes)"], provider).getData(LSP3_PROFILE_KEY);
+      } catch {
+        value = "0x"; // not an ERC725Y account
+      }
+      const v = parseVerifiableUri(value);
+      if (v) {
+        let bytes = null;
+        const inline = /^data:application\/json;base64,(.+)$/i.exec(v.url);
+        if (inline) bytes = Buffer.from(inline[1], "base64");
+        else {
+          const m = /^ipfs:\/\/([A-Za-z0-9]{46,100})$/.exec(v.url) || /\/ipfs\/([A-Za-z0-9]{46,100})$/.exec(v.url);
+          if (m) for (const g of PROFILE_GATEWAYS) if ((bytes = await fetchBytes(g + m[1]))) break;
+        }
+        if (bytes && keccak256(bytes) === v.hash) {
+          try {
+            const json = JSON.parse(bytes.toString("utf8"));
+            name = cleanProfileName(json && json.LSP3Profile && json.LSP3Profile.name);
+          } catch {
+            name = null;
+          }
+        }
+      }
+    }
+    if (profileNames.size > 5000) profileNames.clear();
+    profileNames.set(a, { name, at: Date.now() });
+    return name;
+  }
+
   // --- handover alerts (DESIGN.md §7, review A01 / X-01) ---
   // A register's ownership transfer can be accepted only 3 days after it starts. Whoever starts it (through
   // this relayer or with their own LYX), the relayer sees OwnershipTransferStarted on the chain and e-mails
@@ -655,6 +745,10 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
       if (req.method === "GET" && url.pathname === "/gcr/status") {
         const t = txs.get(String(url.searchParams.get("hash") || "").toLowerCase()) || txs.get(String(url.searchParams.get("hash") || ""));
         return t ? send(200, t) : send(404, { error: "unknown transaction" });
+      }
+      if (req.method === "GET" && url.pathname === "/gcr/profile") {
+        rpcLimit(ip, 1);
+        return send(200, { name: await profileName(String(url.searchParams.get("address") || "")) });
       }
       if (req.method === "POST" && url.pathname === "/gcr/rpc") {
         let body;

@@ -26,6 +26,7 @@ const T = {
     chooseRegistry: "Scegli il registro",
     account: "Account",
     signOut: "Esci",
+    myAccount: "Il tuo account",
     // Unlock
     unlockTitle: "Apri i dati",
     lockedIdle: "Pagina bloccata dopo 30 minuti senza uso: scrivi di nuovo la password dei dati.",
@@ -265,6 +266,7 @@ const T = {
     chooseRegistry: "Choose the register",
     account: "Account",
     signOut: "Sign out",
+    myAccount: "Your account",
     unlockTitle: "Open the data",
     lockedIdle: "Page locked after 30 minutes unused: type the data password again.",
     unlockIntro: "The register's data is encrypted: type the data password. It stays in this page only and is sent to no one.",

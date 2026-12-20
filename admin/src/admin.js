@@ -59,6 +59,7 @@ const st = {
   filter: "all", // cylinders: all | expired | soon | unknown (periodic test)
   correcting: null, // the cylinder being corrected
   rekey: null, // replacing the data key: { prepared, checks, answers, confirmed }
+  accountName: null, // the account's public name (LSP3 profile), when it has one
   remember: false, // "Remember on this device for an hour", ticked on the password screen
   rememberedUntil: null, // when the data key kept in this browser ends (ms), if any
 };
@@ -199,6 +200,8 @@ async function connect() {
     if (Number(await st.provider.send("eth_chainId", [])) !== Number(CONFIG.chainId)) throw new Error(`the node is not on chain ${CONFIG.chainId}`);
     st.wallet = wallet;
     st.account = getAddress(account);
+    st.accountName = null;
+    accountName(st.account); // the account's name, shown instead of its address
     const all = await D.registriesOf(st.provider, CONFIG.factory, st.account, CONFIG.factoryBlock || 0);
     st.registries = all.filter((r) => !r.pending);
     st.pending = all.filter((r) => r.pending);
@@ -264,6 +267,20 @@ async function openRemembered() {
     st.rememberedUntil = null;
     st.busy = null;
     return false;
+  }
+}
+
+/** The account's public name (its profile), from the relayer; the address's short form until then. */
+async function accountName(address) {
+  try {
+    const res = await fetch(`${CONFIG.relayer.replace(/\/+$/, "")}/gcr/profile?address=${address}`);
+    const body = res.ok ? await res.json() : {};
+    if (st.account === address && body.name) {
+      st.accountName = body.name;
+      render();
+    }
+  } catch {
+    /* the address's short form stays */
   }
 }
 
@@ -442,7 +459,7 @@ function header() {
     h(
       "div",
       { class: "top-actions" },
-      st.account ? h("span", { class: "who", title: st.account }, st.data && st.data.settings ? st.data.settings.company : phoneCodeText(st.account).slice(0, 9) + "…") : null,
+      st.account ? h("span", { class: "who", title: st.account }, st.accountName || (st.data && st.data.settings && st.data.settings.company) || tx.myAccount) : null,
       st.account ? btn(tx.signOut, signOut, "ghost") : null,
       btn(tx.lang, () => {
         st.lang = st.lang === "it" ? "en" : "it";

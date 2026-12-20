@@ -18,6 +18,17 @@ contract MockContractAccount {
         return controller;
     }
 
+    /// @dev Its public profile (LSP3Profile), so that the pages can show its name: set by the tests.
+    bytes public profile;
+
+    function setProfile(bytes calldata value) external {
+        profile = value;
+    }
+
+    function getData(bytes32 dataKey) external view returns (bytes memory) {
+        return dataKey == 0x5ef83ad9559033e6e941db7d7c495acdce616347d28e90c7ce47cbfcfcad3bc5 ? profile : bytes("");
+    }
+
     function isValidSignature(bytes32 hash, bytes memory signature) external view returns (bytes4) {
         (address recovered, ECDSA.RecoverError err) = ECDSA.tryRecover(hash, signature);
         return err == ECDSA.RecoverError.NoError && recovered == controller ? bytes4(0x1626ba7e) : bytes4(0xffffffff);

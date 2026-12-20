@@ -443,4 +443,23 @@ describe("relayer", function () {
     expect(limited).to.not.equal(null);
     upstream.close();
   });
+
+  it("gives an account's public name from its profile, only when the file matches its hash (/gcr/profile)", async function () {
+    const { abi, bytecode } = require("../artifacts/contracts/test/MockContractAccount.sol/MockContractAccount.json");
+    const acct = await new ethers.ContractFactory(abi, bytecode, chainIntegrate).deploy(ethers.Wallet.createRandom().address);
+    await acct.waitForDeployment();
+    const json = Buffer.from(JSON.stringify({ LSP3Profile: { name: "Argonia Gas Tecnici\u0007" } }));
+    const verifiable = (bytes, hash) => "0x0000" + "6f357c6a" + "0020" + hash.slice(2) + Buffer.from("data:application/json;base64," + bytes.toString("base64")).toString("hex");
+    await (await acct.setProfile(verifiable(json, ethers.keccak256(json)))).wait();
+    const name = async (a) => (await get(`/gcr/profile?address=${a}`)).body.name;
+    expect(await name(await acct.getAddress())).to.equal("Argonia Gas Tecnici");
+    // A file that does not match the hash recorded: no name.
+    const other = await new ethers.ContractFactory(abi, bytecode, chainIntegrate).deploy(ethers.Wallet.createRandom().address);
+    await (await other.setProfile(verifiable(json, ethers.keccak256("0x1234")))).wait();
+    expect(await name(await other.getAddress())).to.equal(null);
+    // A key (no code) or a contract without a profile: no name.
+    expect(await name(ethers.Wallet.createRandom().address)).to.equal(null);
+    expect(await name(ctx.address)).to.equal(null);
+    expect((await get("/gcr/profile?address=nope")).status).to.equal(400);
+  });
 });

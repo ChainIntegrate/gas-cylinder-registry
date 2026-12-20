@@ -22,6 +22,7 @@ operation.
 | `POST /gcr/document` | `{ registry, payload, signer, validity: { nonce, validFrom, deadline }, signature, mail?, mailSignature? }` (a phone's document; `payload` with its `manifest`) | `{ hash }`, or `{ error, detail? }` with 4xx |
 | `POST /gcr/owner` | `{ registry, method, args }`, `method` one of `setOperatorSigned`, `setDataSigned`, `transferOwnershipSigned`, `cancelOwnershipTransferSigned`, `acceptOwnershipSigned`, `cancelNoncesSigned` (by a phone for itself, or by the owner), `recordDocument` (the owner's corrections only) | `{ hash }`, or `{ error, detail? }` |
 | `POST /gcr/rpc` | a JSON-RPC request or a batch (at most 50) | the node's answer, or 403 / 429. The app's and the pages' reads: forwarded to the node of `rpcFile` |
+| `GET /gcr/profile?address=0x…` | | `{ name }`: the account's public name from its LUKSO profile (LSP3Profile; the JSON from IPFS, accepted only if it matches the hash the profile records), or `null`; kept 10 minutes. The admin page shows it instead of the address |
 | `GET /gcr/status?hash=0x…` | | `{ state: pending/confirmed/failed, blockNumber, mail: none/pending/sent/failed/not_sent }` for the transactions it sent (the last 5,000) |
 
 Version 2 of the contracts (DESIGN.md §6–7). Numbers (the validity's, owner arguments) are decimal strings. `detail.error` names the

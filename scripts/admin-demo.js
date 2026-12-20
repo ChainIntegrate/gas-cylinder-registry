@@ -53,6 +53,12 @@ async function main() {
   const account = await new ethers.ContractFactory(abi, bytecode, chainIntegrate).deploy(controller.address);
   await account.waitForDeployment();
   const owner = await account.getAddress();
+  // Its public profile (LSP3), with its name: the page shows it instead of the address.
+  {
+    const json = Buffer.from(JSON.stringify({ LSP3Profile: { name: "Argonia Gas Tecnici" } }));
+    const url = Buffer.from("data:application/json;base64," + json.toString("base64")).toString("hex");
+    await (await account.setProfile("0x0000" + "6f357c6a" + "0020" + ethers.keccak256(json).slice(2) + url)).wait();
+  }
 
   // ChainIntegrate: factory and the registry, created for the account.
   const f = await O.deployFactory(chainIntegrate, 2);
@@ -220,6 +226,8 @@ async function main() {
   await page.reload();
   await click("Accedi con ChainIntegrate Account");
   await see("Apri i dati");
+  await page.locator(".who", { hasText: "Argonia Gas Tecnici" }).waitFor({ timeout: 30000 });
+  const accountNameShown = (await page.locator(".who").innerText()).trim() === "Argonia Gas Tecnici";
   await page.locator("input[type=password]").fill(PASSWORD);
   // "Remember on this device for 1 hour": the page closed and opened again needs no password (as in the
   // ChainIntegrate Account app, where Android may close it); "Sign out" forgets it.
@@ -444,6 +452,7 @@ async function main() {
   const settings = await O.readSettings(ctxCheck, (await O.unlockWithPassword(ctxCheck, "frase della chiave nuova dopo il telefono")).keys);
   const checks = [
     ["an account without a register: the activation request carries its address", activationRequest],
+    ["the account's name from its profile, not its address, at the top of the page", accountNameShown],
     ["the password remembered on this device for an hour opens the page again; Sign out forgets it", rememberedOpens && forgottenOnSignOut],
     ["first sign-in: the page made the data key; the password and the 24 words open it", Buffer.from(byWords.dek).equals(Buffer.from(byPassword.dek))],
     ["locked after 30 minutes unused (A09)", /Open the data/i.test(lockedPage) && !/Overview/.test(lockedPage)],
