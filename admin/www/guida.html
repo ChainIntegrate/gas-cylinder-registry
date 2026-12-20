@@ -86,7 +86,7 @@
         <li>Si apre la finestra di conferma di ChainIntegrate Account: controlla che il sito sia <code>gastrace.chainintegrate.it</code> e conferma.</li>
         <li>La pagina dice <strong>"GasTrace non è ancora attivo per questo account"</strong>.</li>
         <li>Premi <strong>Richiedi l'attivazione</strong>: si apre il tuo programma di posta con una mail già scritta per <a href="mailto:info@chainintegrate.it">info@chainintegrate.it</a>, con dentro i dati del tuo account. Aggiungi il nome dell'azienda dove indicato e <strong>invia</strong>.</li>
-        <li>ChainIntegrate attiva GasTrace e ti risponde per mail: <strong>"GasTrace è attivo"</strong>.</li>
+        <li>ChainIntegrate attiva GasTrace e ti risponde per mail: <strong>"GasTrace è attivo"</strong>. L'indirizzo da cui hai scritto (o quello che indichi nella mail) riceve gli avvisi importanti sul registro, come l'avvio di una cessione.</li>
         <li>Riapri <a href="./">gastrace.chainintegrate.it</a> sullo stesso dispositivo e prosegui con il <a href="#primo-accesso">primo accesso</a>.</li>
       </ol>
       <p class="note">Se premendo <strong>Richiedi l'attivazione</strong> non si apre nessun programma di posta, premi <strong>Copia la richiesta</strong>, incollala in una mail nuova e mandala a info@chainintegrate.it.</p>
@@ -111,7 +111,7 @@
             <li>spunta le due conferme: <strong>"Ho conservato la password dei dati"</strong> e <strong>"Ho scritto o stampato le 24 parole e le tengo lontano dal computer"</strong>;</li>
             <li>premi <strong>Salva e apri i dati</strong> e conferma nella finestra di ChainIntegrate Account.</li>
           </ul>
-          Password e 24 parole nascono nel tuo computer e le vedi solo tu: ChainIntegrate non le riceve e non le conosce.</li>
+          Password e 24 parole nascono nel tuo dispositivo e le vedi solo tu: ChainIntegrate non le riceve e non le conosce.</li>
         <li>Prosegui con le <a href="#impostazioni">impostazioni</a>.</li>
       </ol>
       <p><strong>Le volte successive</strong> apri la pagina, accedi, scrivi la password dei dati e premi <strong>Apri</strong>. Ci vuole qualche secondo.</p>
@@ -142,7 +142,7 @@
       <h3>Impostazioni (da fare per prime)</h3>
       <ul>
         <li><strong>Nome dell'azienda</strong>: compare nell'app e nell'oggetto delle mail. Finché manca, l'app avvisa l'autista.</li>
-        <li><strong>Email dell'azienda</strong>: le caselle dell'azienda (ufficio, magazzino…) che ricevono una copia di ogni documento, di tutti i clienti, e gli avvisi importanti sul registro. Separale con una virgola.</li>
+        <li><strong>Email dell'azienda</strong>: le caselle dell'azienda (ufficio, magazzino…) che ricevono una copia di ogni documento, di tutti i clienti. Separale con una virgola.</li>
         <li><strong>Collaudo</strong>: ogni quanti anni va rifatto, per ogni gas (proposto: 10 anni). Serve a calcolare la scadenza dall'ultimo collaudo, o l'ultimo collaudo dalla scadenza; per una singola bombola si può cambiare con <a href="#correggere">Correggi</a>.</li>
       </ul>
       <div class="shots">
@@ -168,7 +168,7 @@
       <h3>Telefoni degli autisti</h3>
       <p>Ogni telefono va autorizzato una volta, con l'autista accanto. La sezione <strong>Telefoni</strong> mostra il codice QR di configurazione.</p>
       <ol>
-        <li>L'autista installa l'app (<a href="#installare">vedi sotto</a>) e la apre: inquadra il QR sullo schermo del computer.</li>
+        <li>L'autista installa l'app (<a href="#installare">vedi sotto</a>) e la apre: inquadra il QR sullo schermo del titolare (computer o telefono).</li>
         <li>L'app gli fa creare la chiave del telefono con l'impronta o il PIN, poi mostra il <strong>codice del telefono</strong> (gruppi di 4 caratteri).</li>
         <li>Tu scrivi quel codice in <strong>Autorizza un telefono</strong>, premi <strong>Autorizza</strong> e confermi in ChainIntegrate Account.</li>
         <li>L'app se ne accorge da sola e chiede la <strong>password dei dati</strong>: la scrivi tu sul telefono, una volta sola. Il telefono non la conserva.</li>
@@ -200,7 +200,7 @@
       <p>Ogni bombola ha la <strong>data dell'ultimo collaudo</strong> e la <strong>scadenza</strong> (mese e anno). Basta scriverne una, quella punzonata sulla bombola: l'altra la calcola GasTrace con gli anni scelti nelle <a href="#impostazioni">impostazioni</a> per quel gas.</p>
       <ul>
         <li>La data si scrive quando l'autista registra la bombola, e si aggiorna quando la bombola <a href="#ricarica">rientra collaudata</a> dal centro di ricarica.</li>
-        <li>In <strong>Bombole</strong> trovi i filtri <strong>Collaudo scaduto</strong>, <strong>In scadenza entro 3 mesi</strong> e <strong>Collaudo da completare</strong> (bombole registrate con la punzonatura non leggibile).</li>
+        <li>In <strong>Bombole</strong> trovi i filtri <strong>Collaudo scaduto</strong>, <strong>In scadenza entro 3 mesi</strong> e <strong>Collaudo da completare</strong> (bombole registrate con la punzonatura non leggibile o senza collaudo).</li>
         <li>Se l'autista consegna una bombola con il collaudo scaduto, l'app lo segnala; l'autista conferma e la segnalazione finisce nel documento e nella mail.</li>
       </ul>
       <div class="shots">
@@ -224,7 +224,7 @@
 
     <section class="panel" id="scaricare">
       <h3>Scaricare i dati</h3>
-      <p>In <strong>Scarica dati</strong> puoi salvare sul computer i dati del registro, in file da aprire con Excel o LibreOffice (doppio clic sul file):</p>
+      <p>In <strong>Scarica dati</strong> puoi salvare sul computer (o sul telefono, nella cartella Download) i dati del registro, in file da aprire con Excel o LibreOffice (doppio clic sul file):</p>
       <ul>
         <li><strong>Bombole</strong>: ogni bombola con gas, litri, proprietario, dove si trova, condizione, ultimo collaudo, scadenza e ultimo movimento;</li>
         <li><strong>Movimenti</strong>: una riga per ogni bombola di ogni documento, dalla più vecchia alla più recente, correzioni comprese;</li>
@@ -244,7 +244,7 @@
       <p>Serve solo se l'azienda cambia account ChainIntegrate. In <strong>Impostazioni</strong> apri <strong>Cedere il registro a un altro account</strong>, scrivi l'indirizzo del nuovo account, premi <strong>Cedi il registro</strong> e conferma in ChainIntegrate Account.</p>
       <ul>
         <li>Per sicurezza la cessione si completa solo dopo <strong>3 giorni</strong>: il nuovo account la accetta da un suo dispositivo amministratore.</li>
-        <li>Le mail dell'azienda ricevono subito un avviso. Se non l'hai chiesta tu, premi <strong>Annulla la cessione</strong> e scrivi a ChainIntegrate.</li>
+        <li>Entro pochi minuti l'indirizzo per gli avvisi, quello dato a ChainIntegrate all'attivazione, riceve una mail. Se non l'hai chiesta tu, premi <strong>Annulla la cessione</strong> e scrivi a ChainIntegrate.</li>
       </ul>
     </section>
 
@@ -278,7 +278,7 @@
       <h3>Configurare il telefono (una volta, con il titolare)</h3>
       <ol>
         <li>Apri GasTrace e tocca <strong>Inquadra il codice</strong>: inquadra il QR che il titolare ti mostra nella sua pagina.</li>
-        <li>Tocca <strong>Crea la chiave</strong> e conferma con l'impronta o il PIN.</li>
+        <li>Tocca <strong>Crea la chiave (impronta o PIN)</strong> e conferma con l'impronta o il PIN.</li>
         <li>L'app mostra il <strong>codice di questo telefono</strong>: dallo al titolare (puoi usare <strong>Copia</strong>).</li>
         <li>Quando il titolare l'ha autorizzato, l'app chiede la <strong>password dei dati</strong>: la scrive il titolare.</li>
       </ol>
@@ -297,7 +297,7 @@
       <p>Quando inquadri una bombola mai registrata (in una consegna, in una giacenza o in una ricarica), l'app chiede:</p>
       <ul>
         <li><strong>Gas</strong>, e se vuoi i <strong>litri</strong>;</li>
-        <li><strong>Di chi è</strong>: <strong>Nostra</strong> (proposto), <strong>Del cliente</strong> (il cliente del documento) oppure <strong>Di un centro di ricarica</strong> (scegli quale);</li>
+        <li><strong>Di chi è</strong>: <strong>Nostra</strong> (proposto), <strong>Del cliente</strong> (il cliente del documento) oppure <strong>Del centro di ricarica</strong> (uno per ogni centro, con il suo nome);</li>
         <li><strong>Collaudo</strong>: scegli <strong>Ultimo collaudo</strong> o <strong>Scadenza</strong>, secondo cosa è punzonato sulla bombola, e scrivi mese e anno; l'altra data la calcola l'app. Se la punzonatura non si legge tocca <strong>Non leggibile</strong>: il titolare la ritrova in "Collaudo da completare".</li>
       </ul>
       <p>Questi dati si scrivono una volta sola. Se hai sbagliato, dillo al titolare: li corregge lui dalla sua pagina.</p>
@@ -342,7 +342,7 @@
     <section class="panel" id="ricarica">
       <h3>Ricarica e collaudo</h3>
       <p>Tocca <strong>Ricarica</strong> e scegli il centro di ricarica. Inquadra le bombole: quelle in deposito risultano <strong>inviate a ricarica</strong>, quelle che erano in quel centro risultano <strong>rientrate da ricarica</strong>.</p>
-      <p>Per una bombola che rientra <strong>collaudata</strong>, tocca <strong>Collaudata</strong> sulla sua riga: l'app propone come ultimo collaudo il mese corrente. Se la punzonatura dice altro, correggilo, oppure scegli <strong>Scadenza</strong> e scrivi quella punzonata.</p>
+      <p>Per una bombola che rientra <strong>collaudata</strong>, spunta <strong>Collaudata</strong> sulla sua riga: l'app propone come ultimo collaudo il mese corrente. Se la punzonatura dice altro, correggilo, oppure scegli <strong>Scadenza</strong> e scrivi quella punzonata.</p>
       <p>Scrivi il numero del documento e invia.</p>
       <div class="shots phones">
         <figure class="phone"><a href="guide-img/app-refill-tested.webp" target="_blank" rel="noopener"><img src="guide-img/app-refill-tested.webp" alt="Rientro da ricarica: Collaudata" loading="lazy"></a><figcaption>Rientro da ricarica: Collaudata</figcaption></figure>
@@ -390,6 +390,8 @@
       <p>La bombola risulta di proprietà di un cliente diverso da quello della consegna. Controlla di aver preso la bombola giusta; se consegni comunque, conferma la segnalazione. Se la proprietà è sbagliata, la corregge il titolare.</p>
       <h3>"Collaudo scaduto"</h3>
       <p>La scadenza del collaudo è passata. Valuta con il titolare se consegnarla; se consegni, conferma la segnalazione: compare nel documento e nella mail.</p>
+      <h3>"Registro non più in uso"</h3>
+      <p>Il telefono era configurato per un registro che GasTrace non usa più. Tocca <strong>Configura di nuovo</strong>: la chiave del telefono e i dati salvati vengono cancellati, poi si configura con il titolare come la prima volta.</p>
       <h3>"Questo telefono non è più autorizzato"</h3>
       <p>Il titolare l'ha revocato: l'app ha cancellato la chiave e i dati del telefono. Se è un errore, va configurato di nuovo con il titolare.</p>
       <h3>Telefono perso, rubato o cambiato</h3>
