@@ -35,7 +35,7 @@ customer or a refill plant) and its periodic test.
 
 | Who | With what | Does |
 |---|---|---|
-| **The supplier** (register owner) | The admin page, signed in with the ChainIntegrate Account extension (0.6.1 or later) on an administrator computer of its account | Asks for the activation; prepares the data key at the first sign-in (password, recovery code); customers and refill plants, drivers' phones, settings; sees cylinders, histories, documents; corrects a cylinder; downloads the data; can hand the register to another account or replace the data key |
+| **The supplier** (register owner) | The admin page, signed in with ChainIntegrate Account on an administrator device of its account: the extension (0.6.1 or later) on a computer, or the app for Android (0.1.7 or later), which opens the page inside it | Asks for the activation; prepares the data key at the first sign-in (password, recovery code); customers and refill plants, drivers' phones, settings; sees cylinders, histories, documents; corrects a cylinder; downloads the data; can hand the register to another account or replace the data key |
 | **A driver** (operator) | The GasTrace app, with a key kept on the phone | Stock counts, deliveries, collections, refills; registers new cylinders (gas, owner, periodic test) |
 | **The relayer** | ChainIntegrate's server | Checks and sends signed operations, pays the gas, sends each document's e-mail, alerts when a handover starts |
 | **ChainIntegrate** (factory owner) | Its Universal Profile (the operator page) and its command-line tools | Deploys the factory once, creates a register for each supplier (without its data key) after its activation request; no power inside a register |
@@ -204,6 +204,11 @@ counterparty slots rotated, phone keys renewed periodically.
     words exist only in the owner's browser: ChainIntegrate never sees them. The first wraps are written
     once (`initializeKeys` refuses a second set); a later key comes only through a replacement;
   - every **authorized phone** holds the data key (protected by the Keystore);
+  - a browser where the owner ticked **"Remember on this device for 1 hour"** keeps it for that hour, in
+    IndexedDB, encrypted with a non-extractable WebCrypto key made there: the page opens again without
+    the password (in the ChainIntegrate Account app, Android may close the page in the background), and
+    whoever uses that device unlocked in that hour opens the data. Off by default, chosen at each
+    password; erased at the end of the hour, by "Sign out" and when the data key is replaced;
   - the admin page's and the app's code, served by ChainIntegrate, handles the key in the browser: a
     compromised server could serve a page that sends it elsewhere.
 
@@ -367,17 +372,21 @@ finds itself revoked erases its keys and its data.
 `admin/`, served from `admin/www` at `https://gastrace.chainintegrate.it/`. Guide:
 [docs/admin.md](docs/admin.md); users' guide: `admin/guida.html`, `admin/guide.html`.
 
-The supplier signs in with the **ChainIntegrate Account** extension (up-onboarding), found through
-EIP-6963; the page finds the registers owned by the account through the factory (and those being handed
+The supplier signs in with **ChainIntegrate Account** (up-onboarding), found through EIP-6963: the
+extension on a computer, or the app for Android, which opens the page in its own browser (Android System
+WebView) and announces itself exactly as the extension does, with the same catalog and the same
+administrator rule; the page finds the registers owned by the account through the factory (and those being handed
 over to it, to accept). An account without a register sees the activation request (§3). At the first
 sign-in it prepares the data key (password, 24 words); afterwards it asks for the data password, and
 shows overview, cylinders (owner, test expiry, filters for expired and expiring tests) with their
 history and "Correct", documents (incomplete ones marked), customers and refill plants, phones,
 settings (company, e-mails, years between tests, password, handover, rare cases: a new data key) and the
-data download. It locks after 30 minutes unused. Cylinders and customers are read in parallel batches.
+data download. It locks after 30 minutes unused; with "Remember on this device for 1 hour" (§5) it opens again without
+the password within that hour. Cylinders and customers are read in parallel batches.
 
 Each change is an EIP-712 request the extension describes by its kind and the owner confirms on an
-administrator computer of the account (an access computer is refused and the page says so); the relayer
+administrator device of the account, computer or phone (an access device is refused and the page says
+so); the relayer
 sends it. The extension serves the page only with the factory and the site set in its catalog
 (`extension/shared/catalog.js` in up-onboarding, from extension 0.6.1 for version 2);
 `scripts/admin-demo.js` checks every request of the page against that catalog.

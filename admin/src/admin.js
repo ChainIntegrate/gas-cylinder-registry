@@ -10,6 +10,7 @@ const S = require("../../shared");
 const O = require("../../scripts/lib/owner");
 const D = require("./data");
 const E = require("./export");
+const R = require("./remember");
 const { T } = require("./i18n");
 const CONFIG = require("../admin-config.json");
 
@@ -58,6 +59,8 @@ const st = {
   filter: "all", // cylinders: all | expired | soon | unknown (periodic test)
   correcting: null, // the cylinder being corrected
   rekey: null, // replacing the data key: { prepared, checks, answers, confirmed }
+  remember: false, // "Remember on this device for an hour", ticked on the password screen
+  rememberedUntil: null, // when the data key kept in this browser ends (ms), if any
 };
 const t = () => T[st.lang] || T.it;
 
@@ -79,6 +82,7 @@ function h(tag, attrs, ...children) {
   return el;
 }
 const btn = (label, onclick, cls = "") => h("button", { type: "button", class: cls, onclick }, label);
+const fmtTime = (ms) => new Date(ms).toLocaleTimeString(st.lang === "en" ? "en-GB" : "it-IT", { hour: "2-digit", minute: "2-digit" });
 const fmtDate = (sec) => new Date(sec * 1000).toLocaleString(st.lang === "en" ? "en-GB" : "it-IT", { dateStyle: "short", timeStyle: "short" });
 // Who a document was for: the name it was made with (review A21), else the counterparty's current one.
 const docWho = (doc) => (doc.kind === "correction" ? doc.reason : doc.counterpartyName || names()[doc.counterparty] || "—");
@@ -225,11 +229,46 @@ async function chooseRegistry(r) {
     fromBlock: r.block,
   });
   // A register created without its data key (review X-02): the owner prepares it here, once.
-  st.view = (await O.hasDataKey(st.ctx)) ? "unlock" : "setupKeys";
+  if (!(await O.hasDataKey(st.ctx))) {
+    st.view = "setupKeys";
+    return render();
+  }
+  st.view = "unlock";
+  // The data key kept in this browser for an hour, if the owner chose so: the page opens again without
+  // the password (in the ChainIntegrate Account app Android may close the page in the background).
+  if (await openRemembered()) return;
   render();
 }
 
+/** Opens the data with the key kept in this browser; false when there is none (or it no longer opens). */
+async function openRemembered() {
+  const kept = await R.load(st.reg.address, st.account);
+  st.rememberedUntil = kept ? kept.until : null;
+  if (!kept) return false;
+  st.busy = t().opening;
+  render();
+  try {
+    const keys = await O.openKeys(st.ctx, kept.dek);
+    st.dek = kept.dek;
+    st.keys = keys;
+    await loadAll();
+    st.view = "main";
+    st.msg = { text: t().rememberedOpened(fmtTime(kept.until)), cls: "ok" };
+    st.busy = null;
+    render();
+    return true;
+  } catch (e) {
+    // The data key was replaced meanwhile, or the network failed: the password as usual.
+    if (e && e.code === "KEY_REPLACED") await R.clear(st.reg.address, st.account);
+    kept.dek.fill(0);
+    st.rememberedUntil = null;
+    st.busy = null;
+    return false;
+  }
+}
+
 function signOut() {
+  if (st.reg && st.account) R.clear(st.reg.address, st.account); // "Sign out" forgets the remembered key too
   if (st.dek) st.dek.fill(0);
   if (st.setup) st.setup.prepared.dek.fill(0);
   Object.assign(st, { setup: null, view: "connect", wallet: null, account: null, reg: null, ctx: null, keys: null, dek: null, data: null, msg: null, history: null, editing: null });
@@ -248,8 +287,10 @@ async function unlock(password) {
     const { dek, keys } = await O.unlockWithPassword(st.ctx, password);
     st.dek = dek;
     st.keys = keys;
+    if (st.remember) st.rememberedUntil = await R.save(st.reg.address, st.account, dek);
     await loadAll();
     st.view = "main";
+    if (st.remember) st.msg = st.rememberedUntil ? { text: t().rememberedSaved(fmtTime(st.rememberedUntil)), cls: "ok" } : { text: t().rememberUnavailable, cls: "err" };
   } catch (e) {
     st.msg = { text: /wrong password/.test(String(e.message)) ? t().wrongPassword : failText(e), cls: "err" };
   }
@@ -574,8 +615,10 @@ function viewUnlock() {
     "section",
     { class: "panel narrow" },
     h("h2", {}, tx.unlockTitle),
+    st.rememberedUntil ? btn(tx.reopenRemembered(fmtTime(st.rememberedUntil)), () => openRemembered().then((ok) => ok || render()), "primary big") : null,
     h("p", { class: "dim" }, tx.unlockIntro),
     h("label", {}, tx.password, pw),
+    h("label", { class: "confirm" }, h("input", { type: "checkbox", checked: st.remember, onchange: (e) => (st.remember = e.target.checked) }), " ", tx.rememberHere),
     btn(tx.open, () => unlock(pw.value), "primary big"),
     h("a", { href: "#", class: "link", onclick: (e) => { e.preventDefault(); st.recovery = true; st.msg = null; render(); } }, tx.lostPassword)
   );
@@ -978,6 +1021,8 @@ function rekeyPanel() {
       if (!r.confirmed.every(Boolean)) return say(tx.confirmMissing, "err");
       change(async () => {
         const opened = await O.applyDataKey(st.ctx, r.prepared);
+        await R.clear(st.reg.address, st.account); // a key remembered here is the old one
+        st.rememberedUntil = null;
         if (st.dek) st.dek.fill(0);
         st.dek = opened.dek;
         st.keys = opened.keys;
@@ -1100,6 +1145,8 @@ function lockIfIdle() {
   if (st.setup) st.setup.prepared.dek.fill(0);
   Object.assign(st, { dek: null, keys: null, data: null, history: null, editing: null, setup: null, view: "unlock", msg: { text: t().lockedIdle, cls: "ok" } });
   render();
+  // The idle lock stays; with a key remembered here, "Open again" needs no password until it ends.
+  if (st.reg && st.account) R.until(st.reg.address, st.account).then((u) => ((st.rememberedUntil = u), render()));
 }
 setInterval(lockIfIdle, 30000);
 document.addEventListener("visibilitychange", () => !document.hidden && lockIfIdle());

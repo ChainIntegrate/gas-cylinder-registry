@@ -3,7 +3,7 @@
 The register owner's page, at **https://gastrace.chainintegrate.it/**. The supplier manages the register
 there and sees it in plain words; Italian and English (button at the top right), light and dark.
 
-## Sign-in: the ChainIntegrate Account extension
+## Sign-in: ChainIntegrate Account (extension or app)
 
 The supplier signs in with the **ChainIntegrate Account** browser extension
 ([up-onboarding](https://github.com/ChainIntegrate/up-onboarding)). The page finds it through EIP-6963
@@ -11,6 +11,15 @@ The supplier signs in with the **ChainIntegrate Account** browser extension
 that account owns. The register's owner is that account (a Universal Profile); its key signs each change
 in the extension's own confirmation window, and the register checks the signature through the account
 (ERC-1271). The supplier never holds LYX: the relayer sends every change and pays for it.
+
+On a phone, the **ChainIntegrate Account app for Android** (0.1.7 or later) opens the page inside it (the
+GasTrace icon, Android System WebView) and announces itself as the extension does (EIP-6963, the same
+`rdns`, the same methods and catalog); its confirmation window is a screen of the app, then fingerprint,
+face or PIN. A phone linked to the account as "access" is refused like an access computer. The page's
+texts name "ChainIntegrate Account", not the extension. Android may close the page in the background: the
+owner can tick **"Remember on this device for 1 hour"** with the password, so that the page opens again
+without it in that hour (the data key kept in IndexedDB under a non-extractable key; "Sign out", the
+hour's end and a data key change erase it; DESIGN.md §5).
 
 A second computer can restore the same access from the extension's backup copy, or get a key of its
 own ("Authorize another computer" in the extension), as an **administrator** or an **access** computer.

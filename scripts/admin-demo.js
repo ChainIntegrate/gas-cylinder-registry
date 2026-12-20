@@ -221,7 +221,21 @@ async function main() {
   await click("Accedi con ChainIntegrate Account");
   await see("Apri i dati");
   await page.locator("input[type=password]").fill(PASSWORD);
+  // "Remember on this device for 1 hour": the page closed and opened again needs no password (as in the
+  // ChainIntegrate Account app, where Android may close it); "Sign out" forgets it.
+  await page.getByLabel("Ricorda su questo dispositivo per 1 ora", { exact: false }).check();
   await shot("unlock");
+  await click("Apri");
+  await see("Password ricordata su questo dispositivo");
+  await page.reload();
+  await click("Accedi con ChainIntegrate Account");
+  await see("Dati aperti senza password");
+  const rememberedOpens = (await page.locator("#app").innerText()).includes("Panoramica");
+  await click("Esci");
+  await click("Accedi con ChainIntegrate Account");
+  await see("Apri i dati");
+  const forgottenOnSignOut = (await page.locator("input[type=password]").count()) === 1 && !(await page.getByText("Riapri (ricordata").count());
+  await page.locator("input[type=password]").fill(PASSWORD);
   await click("Apri");
   await see("Panoramica");
 
@@ -234,7 +248,7 @@ async function main() {
   // From an "access" computer of the account the extension refuses the owner's requests (A01 / X-01).
   fromAccessComputer = true;
   await click("Salva");
-  await see("Questa operazione si conferma da un computer amministratore del tuo account.");
+  await see("Questa operazione si conferma da un dispositivo amministratore del tuo account");
   const adminOnlyShown = true;
   await page.getByLabel("Nome dell'azienda").fill("Argonia Gas Tecnici"); // as on the administrator computer
   await page.getByLabel("Email dell'azienda (separate da virgola)").fill("ufficio@example.com, magazzino@example.com");
@@ -430,6 +444,7 @@ async function main() {
   const settings = await O.readSettings(ctxCheck, (await O.unlockWithPassword(ctxCheck, "frase della chiave nuova dopo il telefono")).keys);
   const checks = [
     ["an account without a register: the activation request carries its address", activationRequest],
+    ["the password remembered on this device for an hour opens the page again; Sign out forgets it", rememberedOpens && forgottenOnSignOut],
     ["first sign-in: the page made the data key; the password and the 24 words open it", Buffer.from(byWords.dek).equals(Buffer.from(byPassword.dek))],
     ["locked after 30 minutes unused (A09)", /Open the data/i.test(lockedPage) && !/Overview/.test(lockedPage)],
     ["settings written", settings && settings.company === "Argonia Gas Tecnici" && settings.emails.length === 2],
