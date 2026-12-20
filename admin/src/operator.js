@@ -5,7 +5,7 @@
 // created without its data key: the supplier makes the data password and the recovery code in their own
 // admin page at the first sign-in, so that ChainIntegrate never sees them (external review X-02).
 
-const { JsonRpcProvider, Contract, Interface, getAddress, isAddress, hexlify, randomBytes, id } = require("ethers");
+const { JsonRpcProvider, Contract, Interface, getAddress, isAddress, hexlify, randomBytes, id, toUtf8Bytes } = require("ethers");
 const qrcode = require("qrcode-generator");
 const S = require("../../shared");
 const O = require("../../scripts/lib/owner");
@@ -36,7 +36,7 @@ const T = {
     company: "Nome dell'azienda (nome della collezione)",
     symbol: "Sigla (maiuscole, 3-8 caratteri)",
     owner: "Account ChainIntegrate del fornitore (indirizzo 0x…)",
-    ownerHint: "La UP che gestirà il registro dalla pagina admin con l'estensione ChainIntegrate Account.",
+    ownerHint: "La UP che gestirà il registro dalla pagina admin con ChainIntegrate Account (estensione o app).",
     badOwner: "Indirizzo del titolare non valido.",
     ownerNotProfile: "L'indirizzo del titolare non è una Universal Profile.",
     badName: "Scrivi il nome dell'azienda.",
@@ -47,10 +47,30 @@ const T = {
     created: "Registro creato.",
     address: "Indirizzo del registro",
     block: "Blocco",
-    next: "Al fornitore: apra la pagina admin e acceda con l'estensione ChainIntegrate Account. Al primo accesso sceglierà la password dei dati e riceverà il codice di recupero (24 parole): li vede solo lui, ChainIntegrate no.",
+    next: "Al fornitore: apra la pagina admin e acceda con ChainIntegrate Account (estensione sul computer o app sul telefono). Al primo accesso sceglierà la password dei dati e riceverà il codice di recupero (24 parole): li vede solo lui, ChainIntegrate no.",
     openAdmin: "Pagina admin",
     failed: (m) => `Non riuscito: ${m}`,
     rejected: "Annullato nel wallet.",
+    colStatus: "Stato",
+    ready: "Pronto",
+    todo: "Da completare",
+    todoAlerts: "avvisi di cessione da impostare (qui)",
+    todoKeys: "primo accesso del fornitore (password e 24 parole)",
+    todoPhones: "nessun telefono autorizzato",
+    handoverPending: "cessione in corso",
+    alerts: "Avvisi di cessione",
+    alertsSet: (a) => `Avvisi a ${a}`,
+    alertsMissing: "Avvisi di cessione: mancanti",
+    setAlerts: "Imposta avvisi",
+    alertsTitle: "Avvisi di cessione",
+    alertsIntro: "La mail del fornitore che riceve l'avviso se qualcuno avvia la cessione del registro (ChainIntegrate lo riceve comunque). Di solito l'indirizzo da cui è arrivata la richiesta di attivazione. Si firma con il wallet, senza costi.",
+    alertsEmails: "Mail (separate da virgola, al massimo 5)",
+    saveAlerts: "Salva avvisi",
+    signWallet: "Firma il messaggio nel wallet…",
+    alertsSaved: "Avvisi di cessione impostati.",
+    badEmails: "Scrivi da 1 a 5 indirizzi mail validi.",
+    lastStep: "Ultimo passo: la mail per gli avvisi di cessione.",
+    cancel: "Annulla",
   },
   en: {
     lang: "Italiano",
@@ -72,7 +92,7 @@ const T = {
     company: "Company name (the collection's name)",
     symbol: "Symbol (capitals, 3-8 characters)",
     owner: "The supplier's ChainIntegrate account (0x… address)",
-    ownerHint: "The UP that will manage the register from the admin page with the ChainIntegrate Account extension.",
+    ownerHint: "The UP that will manage the register from the admin page with ChainIntegrate Account (extension or app).",
     badOwner: "Invalid owner address.",
     ownerNotProfile: "The owner's address is not a Universal Profile.",
     badName: "Type the company's name.",
@@ -83,10 +103,30 @@ const T = {
     created: "Register created.",
     address: "Register address",
     block: "Block",
-    next: "For the supplier: open the admin page and sign in with the ChainIntegrate Account extension. At the first sign-in they choose the data password and get the recovery code (24 words): only they see them, ChainIntegrate does not.",
+    next: "For the supplier: open the admin page and sign in with ChainIntegrate Account (the extension on a computer or the app on a phone). At the first sign-in they choose the data password and get the recovery code (24 words): only they see them, ChainIntegrate does not.",
     openAdmin: "Admin page",
     failed: (m) => `Failed: ${m}`,
     rejected: "Cancelled in the wallet.",
+    colStatus: "Status",
+    ready: "Ready",
+    todo: "To complete",
+    todoAlerts: "handover alerts to set (here)",
+    todoKeys: "the supplier's first sign-in (password and 24 words)",
+    todoPhones: "no phone authorized",
+    handoverPending: "handover in progress",
+    alerts: "Handover alerts",
+    alertsSet: (a) => `Alerts to ${a}`,
+    alertsMissing: "Handover alerts: missing",
+    setAlerts: "Set alerts",
+    alertsTitle: "Handover alerts",
+    alertsIntro: "The supplier's e-mail that gets the alert if someone starts handing the register over (ChainIntegrate gets it anyway). Usually the address the activation request came from. Signed in the wallet, at no cost.",
+    alertsEmails: "E-mails (comma separated, at most 5)",
+    saveAlerts: "Save alerts",
+    signWallet: "Sign the message in the wallet…",
+    alertsSaved: "Handover alerts set.",
+    badEmails: "Type 1 to 5 valid e-mail addresses.",
+    lastStep: "Last step: the e-mail for the handover alerts.",
+    cancel: "Cancel",
   },
 };
 
@@ -98,6 +138,8 @@ const st = {
   account: null,
   registers: null,
   form: { name: "", symbol: "", owner: "" }, // kept across renders
+  alertsFor: null, // the register whose alert e-mails are being set
+  alertsInput: "",
   result: null,
   msg: null,
   busy: null,
@@ -170,17 +212,92 @@ async function connect(w) {
   }
 }
 
+const RELAYER = CONFIG.relayer.replace(/\/+$/, "");
+const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
+/** Each register and what it still needs: the handover alerts (set here), the supplier's first sign-in, a phone. */
 async function loadRegisters() {
   const f = factoryRead();
   const n = Number(await f.registryCount());
   const list = n ? await f.registries(0, n) : [];
-  st.registers = [];
-  for (const a of list) {
-    const r = new Contract(a, O.REGISTRY_ABI, st.provider);
-    const [name, owner, supply] = await Promise.all([r.getData(id("LSP4TokenName")), r.owner(), r.totalSupply()]);
-    st.registers.push({ address: a, name: name === "0x" ? "" : new TextDecoder().decode(Uint8Array.from(name.slice(2).match(/../g).map((x) => parseInt(x, 16)))), owner, cylinders: Number(supply) });
-  }
+  st.registers = await Promise.all(
+    list.map(async (a) => {
+      const r = new Contract(a, O.REGISTRY_ABI, st.provider);
+      const [name, owner, supply, phones, pending, wrap, alerts] = await Promise.all([
+        r.getData(id("LSP4TokenName")),
+        r.owner(),
+        r.totalSupply(),
+        r.operatorCount(),
+        r.pendingOwner(),
+        r.getData(S.KEY_WRAP_DATA_KEYS.password),
+        getJson(`${RELAYER}/gcr/alerts?registry=${a}`),
+      ]);
+      const profile = await getJson(`${RELAYER}/gcr/profile?address=${owner}`);
+      return {
+        address: a,
+        name: name === "0x" ? "" : new TextDecoder().decode(Uint8Array.from(name.slice(2).match(/../g).map((x) => parseInt(x, 16)))),
+        owner,
+        ownerName: profile && profile.name,
+        cylinders: Number(supply),
+        phones: Number(phones),
+        dataReady: wrap !== "0x",
+        pending: !/^0x0{40}$/i.test(pending),
+        alerts: alerts || { configured: false, addresses: [] },
+      };
+    })
+  );
   render();
+}
+
+/** Sets a register's handover alert e-mails: the factory's owner signs a message in its wallet (no cost). */
+async function saveAlerts(registry) {
+  const tx = t();
+  const emails = st.alertsInput.split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (!emails.length || emails.length > 5 || emails.some((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))) return say(tx.badEmails);
+  const at = new Date().toISOString();
+  const message = `GasTrace: handover alert addresses of register ${getAddress(registry)}: ${emails.join(", ")} (${at})`;
+  st.busy = tx.signWallet;
+  render();
+  try {
+    const signature = await st.wallet.provider.request({ method: "personal_sign", params: [hexlify(toUtf8Bytes(message)), st.account] });
+    const res = await fetch(`${RELAYER}/gcr/alerts`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ registry, emails, at, signature }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || String(res.status));
+    st.alertsFor = null;
+    st.alertsInput = "";
+    st.busy = null;
+    st.msg = { text: tx.alertsSaved, cls: "ok" };
+    await loadRegisters();
+  } catch (e) {
+    say(errText(e));
+  }
+}
+
+function alertsForm(registry) {
+  const tx = t();
+  return h(
+    "div",
+    { class: "form" },
+    h("p", { class: "dim small" }, tx.alertsIntro),
+    h("label", {}, tx.alertsEmails, h("input", { type: "text", value: st.alertsInput, placeholder: "ufficio@…", oninput: (e) => (st.alertsInput = e.target.value) })),
+    h("div", { class: "row" }, btn(tx.cancel, () => { st.alertsFor = null; render(); }, "ghost"), btn(tx.saveAlerts, () => saveAlerts(registry), "primary"))
+  );
+}
+
+function statusCell(r) {
+  const tx = t();
+  const todo = [];
+  if (!r.alerts.configured) todo.push(tx.todoAlerts);
+  if (!r.dataReady) todo.push(tx.todoKeys);
+  if (!r.phones) todo.push(tx.todoPhones);
+  return h(
+    "td",
+    {},
+    r.pending ? h("div", { class: "warn small" }, "⚠ " + tx.handoverPending) : null,
+    todo.length ? [h("b", { class: "warn" }, tx.todo + ":"), h("ul", { class: "small" }, todo.map((x) => h("li", {}, x)))] : h("b", { class: "ok" }, "✓ " + tx.ready),
+    h("div", { class: "small dim" }, r.alerts.configured ? tx.alertsSet(r.alerts.addresses.join(", ")) : tx.alertsMissing),
+    st.alertsFor === r.address ? alertsForm(r.address) : btn(tx.setAlerts, () => { st.alertsFor = r.address; st.alertsInput = ""; render(); }, "ghost small")
+  );
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -254,11 +371,12 @@ function viewRegisters() {
     h("h2", {}, tx.registers),
     h("p", { class: "dim small" }, `${tx.factory}: `, h("a", { href: `${EXPLORER}/address/${CONFIG.factory}`, target: "_blank", rel: "noopener", class: "mono" }, CONFIG.factory)),
     st.registers && st.registers.length
-      ? h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, tx.colName), h("th", {}, tx.colOwner), h("th", {}, tx.colCylinders))),
+      ? h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, tx.colName), h("th", {}, tx.colOwner), h("th", {}, tx.colCylinders), h("th", {}, tx.colStatus))),
           h("tbody", {}, st.registers.map((r) => h("tr", {},
             h("td", {}, h("a", { href: `${EXPLORER}/address/${r.address}`, target: "_blank", rel: "noopener" }, r.name || short(r.address))),
-            h("td", { class: "mono" }, short(r.owner)),
-            h("td", {}, String(r.cylinders))))))
+            h("td", { class: r.ownerName ? "" : "mono", title: r.owner }, r.ownerName || short(r.owner)),
+            h("td", {}, String(r.cylinders)),
+            statusCell(r)))))
       : h("p", { class: "dim" }, tx.none)
   );
 }
@@ -289,6 +407,10 @@ function viewResult() {
     h("p", {}, h("b", {}, r.name)),
     h("p", {}, `${tx.address}: `, h("a", { class: "mono", href: `${EXPLORER}/address/${r.address}`, target: "_blank", rel: "noopener" }, r.address)),
     r.block ? h("p", { class: "dim" }, `${tx.block}: ${r.block}`) : null,
+    // The last step, until the register's handover alerts are set.
+    (st.registers || []).some((x) => x.address.toLowerCase() === r.address.toLowerCase() && !x.alerts.configured)
+      ? [h("p", { class: "warn" }, h("b", {}, tx.lastStep)), alertsForm(r.address)]
+      : null,
     h("p", {}, tx.next),
     h("div", { class: "row" }, h("a", { class: "button primary", href: ADMIN_URL, target: "_blank", rel: "noopener" }, tx.openAdmin)),
     qrSvg(ADMIN_URL)

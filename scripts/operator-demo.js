@@ -50,7 +50,7 @@ async function main() {
   const relayerServer = createRelayer({
     provider,
     wallet: await provider.getSigner(accounts[1]),
-    config: { chainId: Number(chainId), factory: f.address, rpc: RPC, allowedOrigins, limits: { rpcPerIpPerMinute: 100000 } },
+    config: { chainId: Number(chainId), factory: f.address, rpc: RPC, allowedOrigins, alertsFile: path.join(os.tmpdir(), `gcr-alerts-${process.pid}.json`), limits: { rpcPerIpPerMinute: 100000 } },
     logger: () => {},
   }).server;
   await new Promise((res) => relayerServer.listen(0, "127.0.0.1", res));
@@ -74,6 +74,7 @@ async function main() {
   await page.exposeFunction("__wallet", async (method, params) => {
     if (method === "eth_requestAccounts") return [accounts[0]];
     if (method === "eth_chainId") return "0x" + Number(chainId).toString(16);
+    if (method === "personal_sign") return ci.signMessage(ethers.getBytes(params[0]));
     if (method === "eth_sendTransaction") {
       const tx = await ci.sendTransaction({ to: params[0].to, data: params[0].data });
       return tx.hash;
@@ -123,6 +124,15 @@ async function main() {
   await shot("created");
   const pageText = await page.locator("main").innerText();
 
+  // The last step: the supplier's e-mail for the handover alerts, signed in the wallet; the register's status.
+  await see("Ultimo passo: la mail per gli avvisi di cessione");
+  const beforeAlerts = await page.locator("tbody").innerText();
+  await page.getByLabel("Mail (separate da virgola, al massimo 5)").first().fill("ufficio@example.com");
+  await click("Salva avvisi");
+  await see("Avvisi di cessione impostati.");
+  await shot("alerts");
+  const afterAlerts = await page.locator("tbody").innerText();
+
   // The register: the factory's, owned by the supplier, without its data key yet.
   const address = (await page.locator("a.mono").first().innerText()).trim();
   const ctx = await O.context({ provider, registry: address });
@@ -134,6 +144,8 @@ async function main() {
     ["no password asked, no recovery code shown", noSecrets && !/CODICE DI RECUPERO/.test(pageText)],
     ["created without its data key (the supplier makes it)", !(await O.hasDataKey(ctx))],
     ["listed on the page", (await page.locator("main").innerText()).includes("Argonia Gas Tecnici")],
+    ["the register's status lists what is left: alerts, the first sign-in, a phone", /avvisi di cessione da impostare/.test(beforeAlerts) && /primo accesso del fornitore/.test(beforeAlerts) && /nessun telefono/.test(beforeAlerts)],
+    ["handover alerts set from the page, signed by the factory's owner", /Avvisi a u\*\*\*@example\.com/.test(afterAlerts) && !/avvisi di cessione da impostare/.test(afterAlerts)],
     ["no page errors", errors.length === 0],
   ];
   let ok = true;

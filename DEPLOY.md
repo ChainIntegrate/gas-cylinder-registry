@@ -247,14 +247,10 @@ link; no restart needed).
 before the supplier's.
 
 **5. The supplier's register**, after their activation request (the page's "Request activation"
-e-mail): create it from the operator page for the account address in the e-mail, then add the address
-the alerts go to (the e-mail the request came from, or the one they give) and restart the relayer:
-
-```json
-"handoverAlerts": { "<the register's address>": ["office@example.com"] }
-```
-
-Then answer the request: "GasTrace is active".
+e-mail): create it from the operator page for the account address in the e-mail; the page then asks, as
+its last step, the e-mail for the handover alerts (the one the request came from, or the one they give),
+signed in the profile's wallet. The list of registers shows what each still needs (the alerts, the
+supplier's first sign-in, a phone). Then answer the request: "GasTrace is active".
 
 ## 10. The read proxy and app 0.3.1
 

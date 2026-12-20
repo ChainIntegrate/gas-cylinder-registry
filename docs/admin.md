@@ -115,6 +115,14 @@ register from the browser instead of the command line.
   without its data key, and the supplier makes both at the first sign-in in the admin page. At the end:
   the register's address and the admin page's link and QR for the supplier.
 
+- **Last step: the handover alerts.** Right after the creation the page asks the supplier's e-mail for
+  the handover alerts (usually the address the activation request came from), signed in the profile's
+  wallet (a message, no cost) and kept by the relayer (`POST /gcr/alerts`).
+- **The registers' status**: for each register, its owner's name (from its profile), its cylinders, and
+  what it still needs: the handover alerts (with "Set alerts"), the supplier's first sign-in (the data
+  password and the 24 words), at least one phone; "Ready" when nothing is missing; a handover in
+  progress is flagged.
+
 The factory must first belong to ChainIntegrate's profile: `node scripts/owner.js transfer-factory
 <profile address>` ([owner-tools.md](owner-tools.md)), once.
 

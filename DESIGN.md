@@ -43,9 +43,10 @@ customer or a refill plant) and its periodic test.
 
 **Activation.** An account with no register sees "GasTrace is not active yet" in the admin page and sends
 ChainIntegrate a ready-made e-mail (or copies it) holding the account's address, which is not shown on
-screen. ChainIntegrate creates the register from the operator page for that address, writes the
-register's handover alert address in the relayer's configuration (§7) and answers; the owner then signs
-in and prepares the data.
+screen. ChainIntegrate creates the register from the operator page for that address, sets there the
+register's handover alert address (§7; the page's last step, signed in the profile's wallet) and
+answers; the owner then signs in and prepares the data. The operator page lists each register with what
+it still needs: the alert address, the supplier's first sign-in, a phone.
 
 ## 4. Data
 
@@ -322,7 +323,7 @@ Details: [relayer/README.md](relayer/README.md).
   left unsent (review A07).
 - **Handover alerts**: it reads `OwnershipTransferStarted` from the chain every minute (also handovers
   not sent through it) and e-mails, in Italian and English, the register's alert addresses
-  (`handoverAlerts` in its configuration, written by ChainIntegrate when it creates the register) and
+  (set from the operator page and kept by the relayer; `handoverAlerts` in its configuration as a fallback) and
   ChainIntegrate, so that an unwanted handover is cancelled within its 3 days.
 - It holds only the LYX it spends and warns ChainIntegrate when its balance is low; it cannot forge or
   alter anything (without a valid signature the register refuses). At worst it fails to send.

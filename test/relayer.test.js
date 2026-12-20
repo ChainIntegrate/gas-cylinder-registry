@@ -462,4 +462,47 @@ describe("relayer", function () {
     expect(await name(ctx.address)).to.equal(null);
     expect((await get("/gcr/profile?address=nope")).status).to.equal(400);
   });
+
+  it("keeps a register's handover alert addresses set by the factory's owner, and alerts them", async function () {
+    const fs = require("fs");
+    const os = require("os");
+    const path = require("path");
+    await new Promise((res) => server.close(res));
+    const alertsFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gcr-")), "alerts.json");
+    const sent = [];
+    const relayer = createRelayer({ provider: ethers.provider, wallet: relayerSigner, config: { chainId: 31337, factory: await factory.getAddress(), alertsFile, limits: { perIpPerMinute: 1000 } }, sendMail: async (m) => sent.push(m), logger: () => {} });
+    server = relayer.server;
+    await new Promise((res) => server.listen(0, "127.0.0.1", res));
+    base = `http://127.0.0.1:${server.address().port}`;
+
+    const message = (emails, at) => `GasTrace: handover alert addresses of register ${ctx.address}: ${emails.join(", ")} (${at})`;
+    expect((await get(`/gcr/alerts?registry=${ctx.address}`)).body).to.deep.equal({ configured: false, addresses: [] });
+    // Someone else's signature is refused; the factory's owner's is kept.
+    const at = new Date().toISOString();
+    const emails = ["ufficio@example.com"];
+    const stranger = ethers.Wallet.createRandom();
+    expect((await post("/gcr/alerts", { registry: ctx.address, emails, at, signature: await stranger.signMessage(message(emails, at)) })).status).to.equal(403);
+    const ok = await post("/gcr/alerts", { registry: ctx.address, emails, at, signature: await chainIntegrate.signMessage(message(emails, at)) });
+    expect(ok.body).to.deep.equal({ configured: true, addresses: ["u***@example.com"] });
+    expect(JSON.parse(fs.readFileSync(alertsFile, "utf8"))[ctx.address]).to.deep.equal(emails);
+    // An old signature is refused.
+    const old = new Date(Date.now() - 3600 * 1000).toISOString();
+    expect((await post("/gcr/alerts", { registry: ctx.address, emails, at: old, signature: await chainIntegrate.signMessage(message(emails, old)) })).status).to.equal(400);
+
+    // A factory owned by a contract account (ChainIntegrate's profile): its ERC-1271 answer decides.
+    const controller = ethers.Wallet.createRandom();
+    const { abi, bytecode } = require("../artifacts/contracts/test/MockContractAccount.sol/MockContractAccount.json");
+    const profile = await new ethers.ContractFactory(abi, bytecode, chainIntegrate).deploy(controller.address);
+    await (await factory.transferOwnership(await profile.getAddress())).wait();
+    const at2 = new Date().toISOString();
+    const two = ["ufficio@example.com", "titolare@example.com"];
+    expect((await post("/gcr/alerts", { registry: ctx.address, emails: two, at: at2, signature: await controller.signMessage(message(two, at2)) })).body.addresses).to.have.length(2);
+
+    // The handover alert goes to them.
+    await relayer.watchHandovers();
+    const direct = await O.context({ provider: ethers.provider, registry: ctx.address, owner, submit: O.directSubmitter(chainIntegrate) });
+    await O.transferOwnership(direct, ethers.Wallet.createRandom().address);
+    await relayer.watchHandovers();
+    expect(sent[0].to).to.equal("ufficio@example.com, titolare@example.com");
+  });
 });

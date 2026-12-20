@@ -132,6 +132,8 @@ function loadConfig(file) {
   c.minBalanceWarn = c.minBalanceWarn || "0.5";
   // The journal (review A07): systemd's StateDirectory makes /var/lib/gcr-relayer, writable by the service.
   if (c.stateFile === undefined) c.stateFile = "/var/lib/gcr-relayer/journal.json";
+  // The handover alert addresses set from the operator page, beside the journal.
+  if (c.alertsFile === undefined) c.alertsFile = "/var/lib/gcr-relayer/alerts.json";
   return c;
 }
 
@@ -542,6 +544,70 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
     return name;
   }
 
+  // --- the handover alert addresses (set from the operator page) ---
+  // Kept in config.alertsFile (/var/lib/gcr-relayer/alerts.json) as { "<register>": ["mail", …] }; the
+  // configuration's handoverAlerts stays as a fallback. Written only with a message signed by the
+  // factory's owner (ChainIntegrate's profile, ERC-1271), made in the operator page within 10 minutes.
+  function readAlerts() {
+    if (!config.alertsFile || !fs.existsSync(config.alertsFile)) return {};
+    try {
+      return JSON.parse(fs.readFileSync(config.alertsFile, "utf8")) || {};
+    } catch {
+      return {};
+    }
+  }
+  function alertAddresses(registry) {
+    const a = getAddress(registry);
+    const fromFile = readAlerts()[a];
+    const fromConfig = (config.handoverAlerts || {})[a] || (config.handoverAlerts || {})[a.toLowerCase()];
+    return (fromFile || fromConfig || []).filter((m) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m));
+  }
+  const maskMail = (m) => {
+    const [user, domain] = m.split("@");
+    return `${user.slice(0, 1)}***@${domain}`;
+  };
+  /** The text the operator signs to set a register's alert addresses. */
+  function alertsMessage(registry, emails, at) {
+    return `GasTrace: handover alert addresses of register ${getAddress(registry)}: ${emails.join(", ")} (${at})`;
+  }
+  async function signedByFactoryOwner(message, signature) {
+    hexBytes("signature", signature, 2048);
+    const owner = getAddress(await factory.owner());
+    try {
+      if (getAddress(verifyMessage(message, signature)) === owner) return true;
+    } catch {
+      /* not a plain key's signature */
+    }
+    if ((await provider.getCode(owner)) === "0x") return false;
+    try {
+      return (await new Contract(owner, ERC1271_ABI, provider).isValidSignature(hashMessage(message), signature)) === "0x1626ba7e";
+    } catch {
+      return false;
+    }
+  }
+  async function getAlerts(registryParam) {
+    const registry = await checkRegistry(registryParam);
+    const list = alertAddresses(registry);
+    return { configured: list.length > 0, addresses: list.map(maskMail) };
+  }
+  async function postAlerts(body, ip) {
+    ipLimit(ip);
+    const registry = await checkRegistry(body.registry);
+    const emails = Array.isArray(body.emails) ? body.emails.map((e) => String(e).trim().toLowerCase()).filter(Boolean) : [];
+    if (!emails.length || emails.length > 5 || emails.some((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || e.length > 254)) throw new Refused("emails: 1 to 5 e-mail addresses");
+    const at = Date.parse(body.at);
+    if (!Number.isFinite(at) || Math.abs(Date.now() - at) > 10 * 60 * 1000) throw new Refused("at: the signature's time, within 10 minutes");
+    if (!(await signedByFactoryOwner(alertsMessage(registry, emails, body.at), body.signature))) throw new Refused("not signed by the factory's owner", 403);
+    if (!config.alertsFile) throw new Refused("alerts: no file configured", 500);
+    const all = readAlerts();
+    all[registry] = emails;
+    const tmp = `${config.alertsFile}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(all, null, 2), { mode: 0o600 });
+    fs.renameSync(tmp, config.alertsFile);
+    log(`handover alert addresses of ${registry} set: ${emails.length}`);
+    return { configured: true, addresses: emails.map(maskMail) };
+  }
+
   // --- handover alerts (DESIGN.md §7, review A01 / X-01) ---
   // A register's ownership transfer can be accepted only 3 days after it starts. Whoever starts it (through
   // this relayer or with their own LYX), the relayer sees OwnershipTransferStarted on the chain and e-mails
@@ -569,7 +635,7 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
     }
   }
   async function handoverAlert(registry, previousOwner, newOwner, readyAt, txHash) {
-    const alerts = ((config.handoverAlerts || {})[registry] || (config.handoverAlerts || {})[registry.toLowerCase()] || []).filter((m) => /^[^\s@]+@[^\s@]+$/.test(m));
+    const alerts = alertAddresses(registry);
     const when = new Date(readyAt * 1000).toLocaleString("it-IT", { timeZone: config.mailTimeZone || "Europe/Rome", dateStyle: "long", timeStyle: "short" });
     const text =
       `È iniziata la cessione del registro GasTrace ${registry} a un altro account (${newOwner}).\n` +
@@ -745,6 +811,17 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
       if (req.method === "GET" && url.pathname === "/gcr/status") {
         const t = txs.get(String(url.searchParams.get("hash") || "").toLowerCase()) || txs.get(String(url.searchParams.get("hash") || ""));
         return t ? send(200, t) : send(404, { error: "unknown transaction" });
+      }
+      if (req.method === "GET" && url.pathname === "/gcr/alerts") return send(200, await getAlerts(String(url.searchParams.get("registry") || "")));
+      if (req.method === "POST" && url.pathname === "/gcr/alerts") {
+        let body;
+        try {
+          body = JSON.parse(await readBody(req));
+        } catch (e) {
+          if (e instanceof Refused) throw e;
+          throw new Refused("body is not JSON");
+        }
+        return send(200, await postAlerts(body, ip));
       }
       if (req.method === "GET" && url.pathname === "/gcr/profile") {
         rpcLimit(ip, 1);

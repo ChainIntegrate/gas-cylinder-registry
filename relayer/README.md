@@ -22,6 +22,8 @@ operation.
 | `POST /gcr/document` | `{ registry, payload, signer, validity: { nonce, validFrom, deadline }, signature, mail?, mailSignature? }` (a phone's document; `payload` with its `manifest`) | `{ hash }`, or `{ error, detail? }` with 4xx |
 | `POST /gcr/owner` | `{ registry, method, args }`, `method` one of `setOperatorSigned`, `setDataSigned`, `transferOwnershipSigned`, `cancelOwnershipTransferSigned`, `acceptOwnershipSigned`, `cancelNoncesSigned` (by a phone for itself, or by the owner), `recordDocument` (the owner's corrections only) | `{ hash }`, or `{ error, detail? }` |
 | `POST /gcr/rpc` | a JSON-RPC request or a batch (at most 50) | the node's answer, or 403 / 429. The app's and the pages' reads: forwarded to the node of `rpcFile` |
+| `GET /gcr/alerts?registry=0x…` | | `{ configured, addresses }`: whether the register's handover alert addresses are set, the addresses masked (`u***@domain`) |
+| `POST /gcr/alerts` | `{ registry, emails, at, signature }` | sets them, from the operator page: `signature` is the factory's owner's (ChainIntegrate's profile, ERC-1271) over "GasTrace: handover alert addresses of register <address>: <emails> (<at>)", `at` within 10 minutes; kept in `alertsFile` |
 | `GET /gcr/profile?address=0x…` | | `{ name }`: the account's public name from its LUKSO profile (LSP3Profile; the JSON from IPFS, accepted only if it matches the hash the profile records), or `null`; kept 10 minutes. The admin page shows it instead of the address |
 | `GET /gcr/status?hash=0x…` | | `{ state: pending/confirmed/failed, blockNumber, mail: none/pending/sent/failed/not_sent }` for the transactions it sent (the last 5,000) |
 
@@ -154,8 +156,11 @@ so that an unwanted handover is cancelled from the page. In `/etc/gcr-relayer/co
 "handoverAlerts": { "<register address>": ["office@example.com"] }
 ```
 
-The addresses are written by ChainIntegrate when it creates a register (the relayer cannot read the
-register's encrypted settings). A register without an entry still alerts ChainIntegrate.
+The addresses are set by ChainIntegrate from the operator page, right after creating the register ("Last
+step"), signed in the profile's wallet; they are kept in `alertsFile` (default
+`/var/lib/gcr-relayer/alerts.json`, beside the journal). `handoverAlerts` in the configuration stays as a
+fallback. The relayer cannot read the register's encrypted settings. A register without addresses still
+alerts ChainIntegrate, and the operator page lists it as "to complete".
 
 ## The journal (what survives a restart)
 
