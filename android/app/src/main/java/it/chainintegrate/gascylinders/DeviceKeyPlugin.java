@@ -84,6 +84,29 @@ public class DeviceKeyPlugin extends Plugin {
     private boolean hasSignKey() { return prefs().contains("sign.ct") && aliasExists(SIGN_ALIAS); }
     private boolean hasDataKey() { return prefs().contains("data.ct") && aliasExists(DATA_ALIAS); }
 
+    /**
+     * The package that installed the app ("com.android.vending" for Google Play), or null (an APK opened
+     * by hand). An app installed from Google Play is updated by it: the app then shows no update notice.
+     */
+    @PluginMethod
+    @SuppressWarnings("deprecation")
+    public void installer(PluginCall call) {
+        String name = null;
+        try {
+            Context c = getContext();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                name = c.getPackageManager().getInstallSourceInfo(c.getPackageName()).getInstallingPackageName();
+            } else {
+                name = c.getPackageManager().getInstallerPackageName(c.getPackageName());
+            }
+        } catch (Exception e) {
+            name = null;
+        }
+        JSObject ret = new JSObject();
+        ret.put("installer", name);
+        call.resolve(ret);
+    }
+
     @PluginMethod
     public void status(PluginCall call) {
         JSObject ret = new JSObject();

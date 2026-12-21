@@ -6,6 +6,7 @@
 //   deviceKey.storeDataKey(hex, texts)      -> void                 (fingerprint)
 //   deviceKey.loadDataKey(texts)            -> hex                  (fingerprint)
 //   deviceKey.remove()                      -> void
+//   installer()                             -> package name | null ("com.android.vending": Google Play)
 //   scan(kind)                              -> text | null           ("qr" or "any" barcode)
 // In the app they are the DeviceKey plugin (android/.../DeviceKeyPlugin.java) and ML Kit's scanner.
 // In a browser test, window.__GCR_NATIVE__ provides them.
@@ -43,6 +44,7 @@ async function loadNative() {
       loadDataKey: async (texts) => (await call(() => DK.loadDataKey(texts))).dataKey,
       remove: () => call(() => DK.remove()),
     },
+    installer: async () => (await call(() => DK.installer())).installer || null,
     async scan(kind) {
       // Google's code scanner handles the camera itself: the app needs no camera permission.
       const { available } = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable();

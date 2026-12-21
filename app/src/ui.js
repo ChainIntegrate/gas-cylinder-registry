@@ -117,7 +117,6 @@ async function start() {
     flushOutbox();
     checkUpdate();
   });
-  checkUpdate();
   watchIdle();
   window.addEventListener("offline", () => {
     app.online = false;
@@ -128,6 +127,7 @@ async function start() {
   } catch (e) {
     return setView("error", { msg: { text: e.message, cls: "error" } });
   }
+  checkUpdate(); // after the native side: an app installed from Google Play shows no update notice
   const setup = store.get("gcr.setup");
   const st = await app.native.deviceKey.status();
   app.phone = st.address || null;
@@ -169,6 +169,11 @@ function viewStale() {
 
 /** Asks the relayer for the latest released app; a newer one shows a notice with its download link. */
 async function checkUpdate() {
+  // Installed from Google Play: Google Play updates it, and the app may not update itself otherwise.
+  if (app.native && app.native.installer) {
+    const by = await app.native.installer().catch(() => null);
+    if (by === "com.android.vending") return;
+  }
   const r = await L.newerRelease(CONFIG.relayer, APP_VERSION);
   if (r && (!app.update || app.update.version !== r.version)) {
     app.update = r;

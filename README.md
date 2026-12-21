@@ -47,7 +47,7 @@ How they fit together:
 | Users' guide | https://gastrace.chainintegrate.it/guida.html (Italian), [guide.html](https://gastrace.chainintegrate.it/guide.html) (English): activation, the owner's page and the drivers' app in plain words |
 | Factory (version 2) | [`0xd60146C03f288fCeEEdB90731f162fF57F7ebdd2`](https://explorer.execution.mainnet.lukso.network/address/0xd60146C03f288fCeEEdB90731f162fF57F7ebdd2) (block 8803983, source verified), owned by ChainIntegrate's Universal Profile `0x4a26…8c27` |
 | Register implementation (version 2) | [`0xaC0D8EffB68C5FE9F291dd34570dD2f6c53026af`](https://explorer.execution.mainnet.lukso.network/address/0xaC0D8EffB68C5FE9F291dd34570dD2f6c53026af) (source verified; registers are its clones) |
-| App | [Releases](https://github.com/ChainIntegrate/gas-cylinder-registry/releases) (`gastrace-v<version>.apk`), 0.3.0 |
+| App | [Releases](https://github.com/ChainIntegrate/gas-cylinder-registry/releases) (`gastrace-v<version>.apk`, and the `.aab` for Google Play from 0.3.2); Google Play internal testing ([docs/play-store.md](docs/play-store.md)) |
 | Extension | ChainIntegrate Account 0.6.1 or later (up-onboarding), with version 2 in its catalog |
 | Version 1 (no longer used) | Factory [`0xA128e7162fa8Dc779bf31EF569F06B53a499A50e`](https://explorer.execution.mainnet.lukso.network/address/0xA128e7162fa8Dc779bf31EF569F06B53a499A50e) (block 8774243), implementation [`0x3075ED17F09E0006cECC0D7e67Fe7E7A4Dc95b00`](https://explorer.execution.mainnet.lukso.network/address/0x3075ED17F09E0006cECC0D7e67Fe7E7A4Dc95b00), demo register [`0xEae1a8B84977694e5c9925028a23599bc345b801`](https://explorer.execution.mainnet.lukso.network/address/0xEae1a8B84977694e5c9925028a23599bc345b801) (fictional data) |
 
@@ -66,7 +66,7 @@ relayer/     the relayer service, its systemd unit and configuration example
 scripts/     ChainIntegrate's tools, builds, the browser tests (ui-demo, admin-demo, operator-demo), source verification
 test/        contract (versions 1 and 2), library, relayer, owner tools, app logic, admin export and phone vault tests (Hardhat)
 tools/nginx/ the site's nginx configuration
-docs/        the guides of the app, the admin page and the tools; the external review's record
+docs/        the guides of the app, the admin page, the tools and Google Play; the external review's record
 ```
 
 ## Development

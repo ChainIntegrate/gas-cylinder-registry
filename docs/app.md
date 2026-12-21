@@ -41,8 +41,12 @@ erases its key and its data; then the setup below. The app reads the chain throu
 
 ## Install
 
-The APK is attached to each [release](https://github.com/ChainIntegrate/gas-cylinder-registry/releases)
-(`gastrace-v<version>.apk`), signed with GasTrace's release key.
+From Google Play (internal testing, then closed testing and production): the drivers join from the link
+ChainIntegrate sends them; Google Play installs and updates the app ([play-store.md](play-store.md)).
+
+Otherwise, the APK attached to each [release](https://github.com/ChainIntegrate/gas-cylinder-registry/releases)
+(`gastrace-v<version>.apk`), signed with GasTrace's release key; each release also carries the App
+Bundle for Google Play (`gastrace-v<version>.aab`, from 0.3.2), signed with the same key.
 
 1. Open the release page on the phone and download the `.apk`, then open it.
 2. **The first time**, Android says it cannot install apps from that source (for example Chrome) and

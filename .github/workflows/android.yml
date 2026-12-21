@@ -82,21 +82,25 @@ jobs:
         timeout-minutes: 10
         run: ./gradlew testDebugUnitTest --no-daemon
 
-      # The release build unsigned (signed in the "release" job), and a debug build to try on a phone.
-      - name: Build the APKs
+      # The release build unsigned (signed in the "release" job), APK and App Bundle (Google Play), and a
+      # debug build to try on a phone.
+      - name: Build the APKs and the App Bundle
         working-directory: android
-        run: ./gradlew assembleRelease assembleDebug --no-daemon
+        run: ./gradlew assembleRelease assembleDebug bundleRelease --no-daemon
 
       - name: Name the APKs after the commit
         run: |
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release-unsigned.apk "out/gastrace-${GITHUB_SHA::7}-unsigned.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "out/gastrace-${GITHUB_SHA::7}-debug.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "out/gastrace-${GITHUB_SHA::7}-unsigned.aab"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gastrace-apk
-          path: out/gastrace-*.apk
+          path: |
+            out/gastrace-*.apk
+            out/gastrace-*.aab
           retention-days: 30
 
   release:
@@ -106,7 +110,7 @@ jobs:
     timeout-minutes: 10
     environment: release
     permissions:
-      contents: write # to attach the APK to the release
+      contents: write # to attach the APK and the App Bundle to the release
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -139,6 +143,13 @@ jobs:
             --ks-key-alias "${GCR_KEY_ALIAS:-gascylinders}" --ks-pass env:GCR_KEYSTORE_PASSWORD --key-pass env:GCR_KEYSTORE_PASSWORD \
             --out "gastrace-$GITHUB_REF_NAME.apk" "$RUNNER_TEMP/aligned.apk"
           rm -f "$RUNNER_TEMP/gascylinders.p12"
+          # The App Bundle for Google Play: signed with the same key (jarsigner, from the runner's JDK).
+          cp gastrace-*-unsigned.aab "gastrace-$GITHUB_REF_NAME.aab"
+          js=$(command -v jarsigner || echo "$JAVA_HOME/bin/jarsigner")
+          "$js" -keystore "$RUNNER_TEMP/gascylinders.p12" -storetype PKCS12 \
+            -storepass:env GCR_KEYSTORE_PASSWORD -keypass:env GCR_KEYSTORE_PASSWORD \
+            "gastrace-$GITHUB_REF_NAME.aab" "${GCR_KEY_ALIAS:-gascylinders}" > /dev/null
+          "$js" -verify "gastrace-$GITHUB_REF_NAME.aab" | grep -q "jar verified" || { echo "::error::the App Bundle's signature does not verify"; exit 1; }
           certs=$("$tools/apksigner" verify --print-certs "gastrace-$GITHUB_REF_NAME.apk")
           fp=$(echo "$certs" | grep -m1 'certificate SHA-256 digest' | sed 's/.*digest: //')
           owner=$(echo "$certs" | grep -m1 'certificate DN' | sed 's/.*DN: //')
@@ -151,4 +162,4 @@ jobs:
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" "gastrace-$GITHUB_REF_NAME.apk" --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$GITHUB_REF_NAME" "gastrace-$GITHUB_REF_NAME.apk" "gastrace-$GITHUB_REF_NAME.aab" --clobber --repo "$GITHUB_REPOSITORY"

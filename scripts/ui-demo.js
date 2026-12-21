@@ -98,6 +98,7 @@ async function main() {
   let created = false;
   let dataKey = null;
   let removed = false;
+  let installer = null; // "com.android.vending" once installed from Google Play
   const scans = [];
   await page.exposeFunction("__nativeCall", async (name, arg) => {
     if (name === "status") return { exists: created, address: created ? phone.address : null, canAuth: true, hasDataKey: !!dataKey };
@@ -110,6 +111,7 @@ async function main() {
     if (name === "loadDataKey") return dataKey;
     if (name === "remove") return void ((created = false), (dataKey = null), (removed = true));
     if (name === "scan") return scans.shift() || null;
+    if (name === "installer") return installer;
     throw new Error("unknown " + name);
   });
   await page.addInitScript(() => {
@@ -124,6 +126,7 @@ async function main() {
         remove: () => c("remove"),
       },
       scan: () => c("scan"),
+      installer: () => c("installer"),
     };
   });
 
@@ -286,6 +289,16 @@ async function main() {
   await see("È disponibile una nuova versione di GasTrace (9.9.9)");
   const updateLink = await page.getByText("Scarica", { exact: true }).getAttribute("href");
   await shot("update");
+  // Installed from Google Play: Google Play updates it, no notice.
+  installer = "com.android.vending";
+  await page.reload();
+  await see("Sblocca con impronta o PIN");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForTimeout(1500);
+  const noticeFromPlay = await page.getByText("È disponibile una nuova versione").count();
+  installer = null;
+  await click("Sblocca con impronta o PIN");
+  await see("Consegna / ritiro");
 
   // 6. English.
   await click("EN");
@@ -332,6 +345,7 @@ async function main() {
   const mail = mails[0]; // the delivery note of step 3
   const checks = [
     ["update notice links the release", updateLink === NEWER.url],
+    ["no update notice when installed from Google Play", noticeFromPlay === 0],
     ["nothing readable stored on the phone (A09)", stored.length > 0 && !/Officina|example\.com|AR-300/.test(stored) && /gcrv1:/.test(stored)],
     ["locked after 10 minutes unused (A09)", /Sblocca/.test(lockedText) && !/Consegna \/ ritiro/.test(lockedText)],
     ["a revoked phone erases its key and data (A09)", removedOnRevoke && afterWipe.length === 0],
