@@ -84,7 +84,7 @@ rebuilt from the logs. The document and the signer of a change are in the same t
 
 | Movement | Document | Location after | Condition |
 |---|---|---|---|
-| `stock_count` | stock count | the customer or refill plant counted | as found |
+| `stock_count` | stock count | the depot, customer or refill plant counted | as found |
 | `delivery` | delivery note | the customer | full (by default) |
 | `collection` | delivery note | depot | empty by default; full or defective |
 | `to_refill` | refill note | the refill plant | as found |
@@ -355,6 +355,9 @@ Details: [relayer/README.md](relayer/README.md).
   changed meanwhile, the signature expired) can be made again from the cylinders' current state. A
   waiting document can be cancelled: the phone signs `CancelNonces` for its parts not sent yet (it needs
   the network), so that it can never be recorded.
+- **Stock count at the depot** (0.3.3): "Depot" among the places of a stock count; the depot stands for
+  the counterparty with the zero id (as a correction); a cylinder recorded elsewhere is warned, and
+  counted there it moves to the depot.
 - **The demonstration phone** (0.3.3, Google Play's reviewers): a demonstration code carries an
   authorized phone's key and the data password, accepted only for the configuration's `demoRegistry`
   (sample data); the phone is ready at once, its key in the app's storage, no fingerprint. The relayer
@@ -402,12 +405,6 @@ Universal Profile.
 
 ## 10. Open points
 
-- **Stock count at the depot** (next release, asked 2026-12-21): today a stock count is made only at a
-  customer or a refill plant, and depot cylinders are registered at their first delivery or refill. To
-  add: "Depot" among the places of a stock count, which records the cylinders found there (location
-  `depot`) and registers new ones, with no e-mail to a customer.
-- **Barcode format** of the real labels: the normalization rules may need adjusting (§4.1).
-- **Refill plant documents**: what accompanies a cylinder sent to and back from refilling.
 - **Registering from a computer** (an office entering a stock count): the register allows it (any
   operator), the admin page does not do it.
 - **The collection on Universal Everything**: name, description, image and creators (LSP4 metadata,

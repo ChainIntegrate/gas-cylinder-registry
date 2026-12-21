@@ -549,9 +549,12 @@ function viewChoose() {
   const tx = t();
   const refill = app.doc.kind === "refill_note";
   const list = app.cps.filter((c) => !c.archived && (refill ? c.type === "refill" : app.doc.kind === "stock_count" ? true : c.type === "customer"));
+  // A stock count can also be at the depot (0.3.3).
+  const depot = app.doc.kind === "stock_count" ? { id: L.DEPOT_ID, type: "depot", name: tx.depot, emails: [] } : null;
+  const choices = depot ? [depot, ...list] : list;
   return [
-    h("h2", {}, refill ? tx.chooseRefill : tx.chooseCustomer),
-    list.length ? h("div", { class: "menu" }, list.map((c) => btn(c.name, () => setView("doc", { doc: { ...app.doc, cp: c } }), "big"))) : note(tx.noCounterparties, "warn"),
+    h("h2", {}, refill ? tx.chooseRefill : depot ? tx.choosePlace : tx.chooseCustomer),
+    choices.length ? h("div", { class: "menu" }, choices.map((c) => btn(c.name, () => setView("doc", { doc: { ...app.doc, cp: c } }), "big"))) : note(tx.noCounterparties, "warn"),
     btn(tx.back, () => setView("home")),
   ];
 }
@@ -598,7 +601,9 @@ async function addCylinder(code) {
 async function redo(item) {
   const tx = t();
   const dr = item.draft;
-  const cp = app.cps.find((c) => c.id === dr.cpId && !c.archived);
+  const cp = dr.cpId === L.DEPOT_ID
+    ? { id: L.DEPOT_ID, type: "depot", name: tx.depot, emails: [] }
+    : app.cps.find((c) => c.id === dr.cpId && !c.archived);
   if (!cp) return fail(new Error(tx.noCounterparties));
   app.outbox.remove(item.id);
   app.doc = { kind: item.kind, cp, lines: [], number: dr.number || "", extra: dr.extra || ["", "", ""], confirmed: false, busy: false };
@@ -723,7 +728,7 @@ function lineTest(l) {
 function ownerOptions(d) {
   const tx = t();
   const out = [["supplier", tx.ownerOurs]];
-  out.push([d.cp.id, d.cp.type === "refill" ? tx.ownerRefill(d.cp.name) : tx.ownerCustomer(d.cp.name)]);
+  if (d.cp.type !== "depot") out.push([d.cp.id, d.cp.type === "refill" ? tx.ownerRefill(d.cp.name) : tx.ownerCustomer(d.cp.name)]);
   for (const c of app.cps) if (c.type === "refill" && !c.archived && c.id !== d.cp.id) out.push([c.id, tx.ownerRefill(c.name)]);
   return out;
 }

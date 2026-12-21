@@ -2,5 +2,6 @@
   "rpc": "https://gastrace.chainintegrate.it/gcr/rpc",
   "chainId": 42,
   "relayer": "https://gastrace.chainintegrate.it",
-  "factory": "0xd60146C03f288fCeEEdB90731f162fF57F7ebdd2"
+  "factory": "0xd60146C03f288fCeEEdB90731f162fF57F7ebdd2",
+  "demoRegistry": "0x934B10e6f505FFCc8e77e66D7a0118Ae14cfD37f"
 }

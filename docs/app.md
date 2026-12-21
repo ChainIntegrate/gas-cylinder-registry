@@ -13,7 +13,8 @@ at the top right. It speaks plain words only: cylinders, delivery notes, custome
   (the last test or the expiry, as stamped, or unreadable). Warnings (a cylinder recorded at another
   customer, at a refill plant, retired, another customer's own cylinder, an expired test) must be
   confirmed before sending, and are listed in the e-mail.
-- **Stock count**: registers the cylinders already at a customer or refill plant when the system starts;
+- **Stock count**: registers the cylinders already at the depot, a customer or a refill plant when the
+  system starts (the depot from 0.3.3);
   no delivery note, no e-mail unless an address is added.
 - **Refill**: cylinders sent to a refill plant and back; a cylinder back tested gets "Tested" and its
   new test month.

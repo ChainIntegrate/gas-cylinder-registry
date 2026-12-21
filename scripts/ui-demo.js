@@ -359,15 +359,21 @@ async function main() {
   await click("Conferma");
   await see("Telefono dimostrativo");
   await shot("demo-home");
+  // A stock count at the depot (0.3.3): AR-300, recorded at the customer, warned and counted there.
   await click("Giacenze");
-  await click("Officina Demo");
+  await see("Dove fai la giacenza?");
+  await click("Deposito");
   await page.getByPlaceholder("Scrivi il codice").fill("AR-300");
   await click("Aggiungi");
-  await see("AR-300");
+  await see("Risulta presso Officina Demo");
+  await page.getByLabel("Confermo le segnalazioni").check();
+  await shot("depot-stock-count");
   await click("Invia");
   await see("Registrato.");
   await click("Chiudi");
-  const demoSigned = (await readBack.readCylinder("AR-300")).state.movement === "stock_count";
+  const ar300 = (await readBack.readCylinder("AR-300")).state;
+  const demoSigned = ar300.movement === "stock_count";
+  const depotCounted = ar300.location.type === "depot";
   await page.reload(); // a demonstration phone opens without the fingerprint
   await see("Telefono dimostrativo");
   const demoNoNative = createCalls === callsBefore;
@@ -385,6 +391,7 @@ async function main() {
     ["a phone on a register no longer in use is set up again, its key erased", staleReset],
     ["the app reads through the relayer's proxy only", relayerRpcUsed],
     ["a demonstration code: only for the demonstration register, its phone authorized, ready at once", demoSigned && demoNoNative],
+    ["a stock count at the depot: the cylinder left at the depot, its warning confirmed", depotCounted],
     ["one e-mail per document (steps 3, 3b and the two refill notes)", mailsBeforeDemo === 4 && /2026\/119/.test(mails[1].subject) && /R-2/.test(mails[3].subject)],
     ["a cylinder back tested: the new test in its state", testedState && testedState.test && testedState.test.last === "2026-11"],
     ["a new cylinder's owner and test, as chosen", n2Info && n2Info.owner !== "supplier" && n2State && n2State.test && n2State.test.unreadable === true && ar301State && ar301State.test.due === "2033-09"],

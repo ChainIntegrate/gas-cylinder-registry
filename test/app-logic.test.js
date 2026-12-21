@@ -292,6 +292,26 @@ describe("app logic", function () {
     expect(item.failed.error).to.equal("DocumentPartAlreadyRecorded");
   });
 
+  it("counts the stock at the depot: new cylinders registered there, one recorded at a customer warned (0.3.3)", async function () {
+    const depot = { id: A.DEPOT_ID, type: "depot", name: "Deposito", emails: [] };
+    const fresh = await scan("HE-900", depot, "stock_count");
+    expect(fresh).to.include({ known: false, movement: "stock_count" });
+    expect(fresh.anomaly).to.equal(null);
+    const atCustomer = await scan("AR-300", depot, "stock_count"); // delivered to Officina Demo above
+    expect(atCustomer.anomaly).to.deep.equal({ code: "at_other", name: "Officina Demo" });
+    const { item, built } = await record({ counterparty: depot, kind: "stock_count", lines: [{ ...fresh, gas: "helium", condition: "full" }, { ...atCustomer, condition: "full" }] });
+    expect(item.done).to.equal(true);
+    expect(built.document.counterparty).to.equal(A.DEPOT_ID);
+    for (const code of ["HE-900", "AR-300"]) {
+      const c = await reg.readCylinder(code);
+      expect(c.state.location).to.deep.equal({ type: "depot" });
+      expect(c.state.movement).to.equal("stock_count");
+    }
+    expect((await reg.readCylinder("HE-900")).info).to.include({ gas: "helium", owner: "supplier" });
+    // Found at the depot again: no warning.
+    expect((await scan("HE-900", depot, "stock_count")).anomaly).to.equal(null);
+  });
+
   it("tells documents apart by kind and year, stock counts by a random part (review A10)", async function () {
     const lines = [await scan("ID-1", customerA, "delivery_note")];
     const id = async (kind, number, when) => (await A.buildDocument({ registry: reg, operator: phone.address, counterparty: customerA, kind, number, lines: kind === "stock_count" ? [{ ...lines[0], movement: "stock_count" }] : lines, now: when })).docId;

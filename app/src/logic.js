@@ -3,7 +3,11 @@
 // movement, building and signing a document, the outbox of documents waiting for the network, the
 // e-mail. The interface (ui.js) and the tests call these functions.
 
-const { Contract, getAddress, getBytes, hashMessage, keccak256, ZeroHash } = require("ethers");
+const { Contract, getAddress, getBytes, hashMessage, keccak256, ZeroHash, ZeroAddress } = require("ethers");
+
+// A stock count at the depot (0.3.3): the depot stands for the document's counterparty, with the zero id
+// (as an owner's correction): { id: DEPOT_ID, type: "depot", name, emails: [] }.
+const DEPOT_ID = ZeroAddress;
 const S = require("../../shared");
 const ABI = require("../../shared/abi/GasCylinderRegistryV2.json");
 const { T } = require("./i18n");
@@ -164,7 +168,10 @@ function propose(cyl, counterparty, kind, names = {}, types = {}, now = Math.flo
   if (st && st.lifecycle === "retired") anomaly = { code: "retired" };
 
   if (kind === "stock_count") {
-    if (!anomaly && st && !here(counterparty.type === "refill" ? "refill" : "customer")) {
+    if (counterparty.type === "depot") {
+      // At the depot: a cylinder recorded at a customer or a refill plant is a warning.
+      if (!anomaly && st && st.location.type !== "depot") anomaly = { code: "at_other", name: nameOf(st.location.id) };
+    } else if (!anomaly && st && !here(counterparty.type === "refill" ? "refill" : "customer")) {
       anomaly = st.location.type === "depot" ? { code: "not_here" } : { code: "at_other", name: nameOf(st.location.id) };
     }
     return { movement: "stock_count", condition: st ? st.condition : "full", anomaly };
@@ -206,7 +213,7 @@ function nextState(line, counterparty, at) {
     collection: { type: "depot" },
     to_refill: { type: "refill", id: cp },
     from_refill: { type: "depot" },
-    stock_count: { type: counterparty.type === "refill" ? "refill" : "customer", id: cp },
+    stock_count: counterparty.type === "depot" ? { type: "depot" } : { type: counterparty.type === "refill" ? "refill" : "customer", id: cp },
   }[line.movement];
   if (!location) throw new Error(`movement ${line.movement} not allowed here`);
   return S.validateState({ v: 1, location, condition: line.condition, lifecycle: "active", movement: line.movement, at, ...(line.test ? { test: line.test } : {}) });
@@ -585,6 +592,7 @@ function errorText(lang, failed) {
 }
 
 module.exports = {
+  DEPOT_ID,
   LIMITS,
   MOVES_BY_KIND,
   Registry,
