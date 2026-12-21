@@ -79,6 +79,17 @@ phone should be wiped (company phones make this simple); if someone may still re
 known), the owner replaces the data key from the admin page, and the remaining phones ask for the new
 password at their next opening.
 
+**The demonstration phone** (0.3.3, for Google Play's reviewers): a demonstration code
+(`GCRDEMO1:<register>:<block>:<phone key>:<data password>`, `shared/schema.js`) typed in place of the
+setup code. The app accepts it only for the register named `demoRegistry` in `app/app-config.json` (sample
+data only) and only when its phone is already authorized; the phone is then ready at once: the key is
+kept in the app's storage (`app/src/demo.js`) instead of the Keystore, with no fingerprint, and the home
+says "Demonstration phone". The code is made by `node scripts/owner.js demo-code <setup code>` (a new
+phone key, the password checked), which prints the phone code to authorize from the admin page; it goes
+only in the Play Console's access details. The relayer sends that register's e-mails only to its
+`demoRegistries` addresses, with a lower daily limit ([relayer/README.md](../relayer/README.md#the-e-mail)).
+Without `demoRegistry` in the configuration no demonstration code is accepted.
+
 What the app keeps on the phone (the customer list and settings, the documents waiting to be sent with
 their e-mails, a document left half-made) is encrypted with a key derived from the data key
 (`app/src/vault.js`): nothing can be read before the fingerprint or PIN. The app locks itself after 10
@@ -145,6 +156,7 @@ version 0.2.1 on: a phone with 0.2.0 is updated by hand once.
 | `app/src/ui.js`, `app/src/i18n.js` | The interface and its texts |
 | `app/src/native.js` | The native side: the DeviceKey plugin and ML Kit's scanner |
 | `app/src/vault.js` | What the app keeps on the phone, encrypted under `cacheKey` (review A09) |
+| `app/src/demo.js` | The demonstration phone's key (the demonstration register only) |
 | `android/.../DeviceKeyPlugin.java` | The phone key and the data key, each behind its own Keystore key and the fingerprint |
 | `android/.../Secp256k1.java` | Signatures (UP Wallet's file, with its tests) |
 | `app/icon/` | The icon and the script that renders the launcher icons and splash screens |

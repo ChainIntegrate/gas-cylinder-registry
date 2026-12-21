@@ -45,6 +45,10 @@ Owner (signs with the owner's key file)
                                      the supplier's own addresses (they receive every document's e-mail).
   phone-setup                        The setup code (and its QR) the app scans at its first start.
   use-registry <address>             Save a register created earlier in the config (after a network timeout).
+  demo-code <setup code>             For the demonstration register only (sample data; Google Play's
+                                     reviewers): a new phone key and the demonstration code that carries it
+                                     with the data password. Authorize the phone code shown from the admin
+                                     page; the code goes only in the Play Console. Needs no key file.
   phones                             Authorized phones.
   add-phone <code>                   Authorize a driver's phone (the code the app shows, spaces allowed).
   remove-phone <address>             Revoke a phone (lost, or its driver left).
@@ -295,6 +299,25 @@ async function main() {
     const owner = await new Contract(r.address, O.REGISTRY_ABI, provider).owner();
     saveConfig(configFile, { ...config, network, registry: r.address, registryBlock: r.block, owner });
     console.log(`Registry: ${r.address} (block ${r.block}, owner ${owner}), saved to ${configFile}`);
+    return;
+  }
+
+  if (command === "demo-code") {
+    // The demonstration code (app 0.3.3 and later): accepted by the app only for the register named
+    // "demoRegistry" in its configuration. Its phone key is made here and never kept.
+    if (!config.factory) throw new Error("no factory in the config");
+    if (!args._[1]) throw new Error("usage: demo-code <setup code>   (GCR1:…, from the admin page's Phones)");
+    const s = S.parseSetupCode(args._[1]);
+    const factory = new Contract(config.factory, O.FACTORY_ABI, provider);
+    if (!(await factory.isRegistry(s.registry))) throw new Error(`${s.registry} is not a register of the factory ${config.factory}`);
+    const ctx = await O.context({ provider, registry: s.registry, fromBlock: s.fromBlock });
+    const password = await ask("The demonstration register's data password: ", { hidden: true });
+    await O.unlockWithPassword(ctx, password); // the right one, or this throws
+    const phone = Wallet.createRandom();
+    const code = S.demoCode(getAddress(s.registry), s.fromBlock, phone.privateKey, password);
+    console.log(`\n1. Authorize this phone from the demonstration register's admin page (Phones):\n\n   ${phone.address.slice(2).match(/.{1,4}/g).join(" ")}\n`);
+    console.log(`2. The demonstration code, for the Play Console's access details only (it opens this register):\n\n   ${code}\n`);
+    console.log(`3. The app's configuration: "demoRegistry": "${getAddress(s.registry)}"; the relayer's: "demoRegistries".`);
     return;
   }
 

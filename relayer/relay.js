@@ -225,9 +225,24 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
     if (ipHits.size > 10000) ipHits.clear();
   }
 
+  // Demonstration registers (Google Play's reviewers, sample data only), in the configuration:
+  // "demoRegistries": { "<address>": { "perDay": 30, "mailTo": ["..."] } }. A demonstration code is given
+  // to others, so such a register has its own, lower daily limit, and its documents' e-mails go only to
+  // mailTo (none when empty), whatever the phone signed.
+  function demoOf(registry) {
+    for (const [a, d] of Object.entries(config.demoRegistries || {})) {
+      if (a.toLowerCase() === String(registry).toLowerCase()) return d || {};
+    }
+    return null;
+  }
+  const dailyLimit = (registry) => {
+    const demo = demoOf(registry);
+    return demo ? Number(demo.perDay ?? 30) : limits.perRegistryPerDay;
+  };
+
   const dayKey = (registry) => `${registry}|${new Date().toISOString().slice(0, 10)}`;
   function checkQuota(registry) {
-    if ((registryDay.get(dayKey(registry)) || 0) >= limits.perRegistryPerDay) {
+    if ((registryDay.get(dayKey(registry)) || 0) >= dailyLimit(registry)) {
       throw new Refused("this registry reached its daily limit of operations", 429);
     }
   }
@@ -383,8 +398,12 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
           if ((registryDay.get(mailKey) || 0) >= limits.mailsPerRegistryPerDay) throw new Error("daily e-mail limit of the registry reached");
           registryDay.set(mailKey, (registryDay.get(mailKey) || 0) + 1);
           const m = renderMail(mail, { timeZone: config.mailTimeZone || "Europe/Rome" });
-          await sendMail({ to: m.to.join(", "), subject: m.subject, text: m.text });
-          entry.mail = "sent";
+          const demo = demoOf(entry.registry);
+          const to = demo ? (Array.isArray(demo.mailTo) ? demo.mailTo : []) : m.to;
+          if (to.length) {
+            await sendMail({ to: to.join(", "), subject: m.subject, text: m.text });
+            entry.mail = "sent";
+          } else entry.mail = "not_sent";
         } catch (e) {
           entry.mail = "failed";
           log(`mail for ${hash} failed: ${e.message}`);

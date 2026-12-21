@@ -355,6 +355,11 @@ Details: [relayer/README.md](relayer/README.md).
   changed meanwhile, the signature expired) can be made again from the cylinders' current state. A
   waiting document can be cancelled: the phone signs `CancelNonces` for its parts not sent yet (it needs
   the network), so that it can never be recorded.
+- **The demonstration phone** (0.3.3, Google Play's reviewers): a demonstration code carries an
+  authorized phone's key and the data password, accepted only for the configuration's `demoRegistry`
+  (sample data); the phone is ready at once, its key in the app's storage, no fingerprint. The relayer
+  sends that register's e-mails only to its own addresses, with a lower daily limit (`demoRegistries`).
+  A copied code opens only that register.
 - **A register no longer in use** (the version 1 demo, or an earlier factory's): at start the app checks
   that its register is the factory's; if not, it says so and offers "Set up again", which erases the
   phone's key and what it kept (0.3.1).

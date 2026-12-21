@@ -265,6 +265,26 @@ function setupCode(registry, fromBlock) {
   return `GCR1:${registry}:${fromBlock}`;
 }
 
+// The demonstration code (Google Play's reviewers): a setup code that also carries an authorized phone's
+// key and the register's data password, so that the phone is ready with no owner at hand. The app accepts
+// it only for the demonstration register named in its configuration (sample data only).
+//   GCRDEMO1:<registry>:<fromBlock>:<phone key, 32 bytes hex>:<data password (the rest)>
+function parseDemoCode(code) {
+  const m = /^GCRDEMO1:(0x[0-9a-fA-F]{40}):(\d{1,12}):(0x[0-9a-fA-F]{64}):(.{8,200})$/.exec(String(code).trim());
+  if (!m) throw new Error("invalid demonstration code");
+  return { registry: m[1], fromBlock: Number(m[2]), phoneKey: m[3].toLowerCase(), password: m[4] };
+}
+
+function demoCode(registry, fromBlock, phoneKey, password) {
+  if (!HEX20.test(registry) || !Number.isInteger(fromBlock) || fromBlock < 0) throw new Error("invalid setup code fields");
+  if (!/^0x[0-9a-fA-F]{64}$/.test(phoneKey) || typeof password !== "string" || password.length < 8 || password.length > 200 || /[\r\n]/.test(password)) {
+    throw new Error("invalid demonstration code fields");
+  }
+  return `GCRDEMO1:${registry}:${fromBlock}:${phoneKey}:${password}`;
+}
+
+const isDemoCode = (code) => /^GCRDEMO1:/.test(String(code).trim());
+
 module.exports = {
   GASES,
   LOCATIONS,
@@ -287,4 +307,7 @@ module.exports = {
   validateSettings,
   parseSetupCode,
   setupCode,
+  parseDemoCode,
+  demoCode,
+  isDemoCode,
 };

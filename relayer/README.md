@@ -64,6 +64,11 @@ read it; `DocumentPartAlreadyRecorded`: the same document number was sent before
   e-mails a day, beyond which the document is recorded and its e-mail reported as not sent (review
   G-03). The app's "send from the phone" uses the same template.
 - The log records that an e-mail was sent and to how many recipients, never the addresses or the content.
+- **Demonstration registers** (Google Play's reviewers, sample data only; the app's demonstration code):
+  `"demoRegistries": { "<address>": { "perDay": 30, "mailTo": ["info@chainintegrate.it"] } }` in
+  `config.json`. Their documents' e-mails go only to `mailTo` (none when empty), whatever the phone
+  signed, and their operations stop at `perDay` (default 30) instead of `perRegistryPerDay`: whoever has
+  the code cannot send e-mail to anyone or spend much.
 - When the relayer's balance falls below `minBalanceWarn`, it logs a warning and e-mails
   `NOTIFICATION_EMAIL` (at most once a day).
 

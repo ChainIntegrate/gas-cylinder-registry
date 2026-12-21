@@ -77,10 +77,19 @@ on a phone set up with a register's setup code and authorized by its owner. Goog
 instructions that work without contacting anyone: a demonstration register with sample data, a phone
 setup code that stays valid, and a register owner that authorizes new phones automatically, or a
 reviewer phone already authorized. To prepare before closed testing. The Console's form cannot be saved
-without ticking "the access details give full access", so it stays unsaved (not needed for internal
-testing). Planned: a demo setup code (app 0.3.3) that the app accepts only for a demo register with
-sample data, carrying an authorized phone key and the data key, so that a reviewer skips steps 2 to 4;
-its phone is never revoked. Then the code goes in the form (in English) and the box is ticked.
+without ticking "the access details give full access", so it waited for the demonstration code (app
+0.3.3, [docs/app.md](app.md#setting-up-a-phone-once-with-the-owner)):
+
+1. The demonstration register: a register with sample data only, never a customer's.
+2. `node scripts/owner.js demo-code <its setup code>` (the data password asked and checked): authorize
+   the phone code it prints from that register's admin page (Phones), never revoke it.
+3. `"demoRegistry": "<address>"` in `app/app-config.json` (built into the app: a release), and in the
+   relayer's `config.json` `"demoRegistries": { "<address>": { "perDay": 30, "mailTo": ["info@chainintegrate.it"] } }`.
+4. The Console's access details, in English: name "Demonstration phone", no user name or password, and
+   in "any other information": *"No account. Open GasTrace, tap "or type it" under step 1, paste this
+   demonstration code and tap Confirm: the phone opens a test register with sample data, ready to use
+   (no fingerprint needed). Try Stock count, Delivery / collection, Check a cylinder (e.g. AR-300).
+   Code: GCRDEMO1:…"*; tick the box.
 
 **Closed testing before production.** A new personal developer account needs a closed test with at least
 12 testers for 14 days in a row before production (check in the Console for this app).

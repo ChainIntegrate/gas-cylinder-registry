@@ -1,12 +1,13 @@
 "use strict";
 // The app's interface: one page, Italian and English, plain words only.
 
-const { JsonRpcProvider, Contract, hexlify, getBytes } = require("ethers");
+const { JsonRpcProvider, Contract, hexlify, getBytes, computeAddress } = require("ethers");
 const S = require("../../shared");
 const L = require("./logic");
 const { T } = require("./i18n");
 const { loadNative } = require("./native");
 const { Vault } = require("./vault");
+const D = require("./demo");
 const CONFIG = require("../app-config.json");
 // The app's version, from android/app/build.gradle (versionName), set by scripts/build-app.js.
 const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.0.0";
@@ -54,6 +55,10 @@ const app = {
 };
 app.outbox = new L.Outbox(app.vault);
 const t = () => T[app.lang];
+// The phone's key: the Android Keystore's, or the demonstration phone's (demo.js) once set up with a
+// demonstration code.
+const demoKey = D.demoDeviceKey(store);
+const deviceKey = () => (D.isDemoPhone(store) ? demoKey : app.native.deviceKey);
 const LOCK_AFTER_MS = 10 * 60 * 1000; // locked after 10 minutes unused or in the background (review A09)
 const names = () => Object.fromEntries(app.cps.map((c) => [c.id, c.name]));
 const types = () => Object.fromEntries(app.cps.map((c) => [c.id, c.type]));
@@ -129,7 +134,7 @@ async function start() {
   }
   checkUpdate(); // after the native side: an app installed from Google Play shows no update notice
   const setup = store.get("gcr.setup");
-  const st = await app.native.deviceKey.status();
+  const st = await deviceKey().status();
   app.phone = st.address || null;
   if (setup) {
     // A phone set up on a register this app no longer serves (the version 1 demo, or a register of an
@@ -142,7 +147,10 @@ async function start() {
     }
     app.reg = new L.Registry({ provider: app.provider, address: setup.registry, fromBlock: setup.fromBlock });
   }
-  if (setup && st.exists && st.hasDataKey) return setView("unlock");
+  if (setup && st.exists && st.hasDataKey) {
+    if (D.isDemoPhone(store)) return unlock(); // no fingerprint on the demonstration phone
+    return setView("unlock");
+  }
   setView("setup");
 }
 
@@ -155,7 +163,7 @@ function viewStale() {
     btn(tx.setupAgain, async () => {
       if (!window.confirm(tx.setupAgainConfirm)) return;
       try {
-        await app.native.deviceKey.remove();
+        await deviceKey().remove();
       } finally {
         app.vault.wipe();
         store.del("gcr.setup");
@@ -186,6 +194,7 @@ async function checkUpdate() {
 // ------------------------------------------------------------------------------------------------
 
 async function setupCode(code) {
+  if (S.isDemoCode(code)) return demoSetup(code);
   let s;
   try {
     s = S.parseSetupCode(code);
@@ -216,11 +225,49 @@ async function setupCode(code) {
   }
 }
 
+/**
+ * A demonstration code (Google Play's reviewers): only for the demonstration register of the app's
+ * configuration. The code's phone is already authorized and the code carries the data password: the phone
+ * is ready at once, with no owner at hand.
+ */
+async function demoSetup(code) {
+  const invalid = () => {
+    app.msg = { text: t().setupCodeInvalid, cls: "error" };
+    render();
+  };
+  let s;
+  try {
+    s = S.parseDemoCode(code);
+  } catch {
+    return invalid();
+  }
+  if (!CONFIG.demoRegistry || s.registry.toLowerCase() !== String(CONFIG.demoRegistry).toLowerCase()) return invalid();
+  app.msg = { text: t().unlocking, cls: "note" };
+  render();
+  try {
+    const chainId = Number(await app.provider.send("eth_chainId", []));
+    const factory = new Contract(CONFIG.factory, ["function isRegistry(address) view returns (bool)"], app.provider);
+    if (chainId !== Number(CONFIG.chainId) || !(await factory.isRegistry(s.registry))) return invalid();
+    const reg = new L.Registry({ provider: app.provider, address: s.registry, fromBlock: s.fromBlock });
+    const address = computeAddress(s.phoneKey);
+    if (!(await reg.isAuthorized(address))) {
+      app.msg = { text: t().demoNotActive, cls: "error" };
+      return render();
+    }
+    D.importDemoKey(store, s.phoneKey);
+    store.set("gcr.setup", { registry: s.registry, fromBlock: s.fromBlock });
+    Object.assign(app, { reg, phone: address, authorized: true });
+    await enterPassword(s.password);
+  } catch (e) {
+    fail(e);
+  }
+}
+
 async function createKey() {
   try {
-    const st = await app.native.deviceKey.status();
+    const st = await deviceKey().status();
     if (!st.canAuth) throw Object.assign(new Error(t().noAuth), { code: "NO_AUTH" });
-    const { address } = await app.native.deviceKey.create(prompt(t().setupStep2));
+    const { address } = await deviceKey().create(prompt(t().setupStep2));
     app.phone = address;
     render();
     pollAuthorized();
@@ -258,7 +305,7 @@ async function enterPassword(password) {
       const keys = await app.reg.openKeys(dek);
       await app.vault.rekey(keys.cacheKey);
     }
-    await app.native.deviceKey.storeDataKey(hexlify(dek), prompt(t().setupStep4));
+    await deviceKey().storeDataKey(hexlify(dek), prompt(t().setupStep4));
     dek.fill(0);
     app.msg = { text: app.view === "newKey" ? t().newKeyDone : t().setupDone, cls: "ok" };
     await unlock();
@@ -335,7 +382,7 @@ function viewSetup() {
 
 async function unlock() {
   try {
-    const hex = await app.native.deviceKey.loadDataKey(prompt(t().unlockTitle));
+    const hex = await deviceKey().loadDataKey(prompt(t().unlockTitle));
     const dek = getBytes(hex);
     try {
       app.reg.keys = await openKeys(dek);
@@ -345,12 +392,12 @@ async function unlock() {
       // types the new password here.
       const old = await S.deriveKeys(dek, app.reg.address);
       dek.fill(0);
-      app.phone = (await app.native.deviceKey.status()).address;
+      app.phone = (await deviceKey().status()).address;
       await app.vault.unlock(old.cacheKey);
       return setView("newKey");
     }
     dek.fill(0);
-    const st = await app.native.deviceKey.status();
+    const st = await deviceKey().status();
     app.phone = st.address;
     await app.vault.unlock(app.reg.keys.cacheKey);
     if (await revoked()) return wipeRevoked();
@@ -457,7 +504,7 @@ async function revoked() {
  */
 async function wipeRevoked() {
   try {
-    await app.native.deviceKey.remove();
+    await deviceKey().remove();
   } finally {
     app.vault.wipe();
     store.del("gcr.setup");
@@ -485,6 +532,7 @@ function viewHome() {
       btn(tx.checkCylinder, () => setView("check", { check: null }), "big"),
       pending ? btn(tx.outbox(pending), () => setView("outbox"), "big warn") : null
     ),
+    D.isDemoPhone(store) ? note(tx.demoPhone) : null,
     h("p", { class: "version" }, `GasTrace ${APP_VERSION}`),
   ];
 }
@@ -603,7 +651,7 @@ async function sendDocument() {
       operator: app.phone,
       built,
       mail,
-      signDigests: (digests) => app.native.deviceKey.signDigests(digests, prompt(subtitle)),
+      signDigests: (digests) => deviceKey().signDigests(digests, prompt(subtitle)),
       meta: {
         kind: d.kind,
         number: d.kind === "stock_count" ? "" : built.number,
@@ -844,7 +892,7 @@ async function cancelDocument(it) {
         registry: app.reg,
         operator: app.phone,
         relayer: CONFIG.relayer,
-        signDigests: (digests) => app.native.deviceKey.signDigests(digests, prompt(tx.cancelTitle)),
+        signDigests: (digests) => deviceKey().signDigests(digests, prompt(tx.cancelTitle)),
       });
     } catch (e) {
       return fail(L.isNetworkError(e) || /fetch/i.test(String(e.message)) ? new Error(tx.cancelNeedsNetwork) : e);

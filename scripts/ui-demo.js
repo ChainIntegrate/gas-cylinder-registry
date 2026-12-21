@@ -77,7 +77,7 @@ async function main() {
 
   // The app, built for the local chain and relayer.
   const cfg = path.join(os.tmpdir(), `gcr-app-config-${process.pid}.json`);
-  fs.writeFileSync(cfg, JSON.stringify({ rpc: `${relayerUrl}/gcr/rpc`, chainId: Number((await provider.getNetwork()).chainId), relayer: relayerUrl, factory: f.address }));
+  fs.writeFileSync(cfg, JSON.stringify({ rpc: `${relayerUrl}/gcr/rpc`, chainId: Number((await provider.getNetwork()).chainId), relayer: relayerUrl, factory: f.address, demoRegistry: r.address }));
   execFileSync("node", [path.join(__dirname, "build-app.js")], { env: { ...process.env, GCR_APP_CONFIG: cfg }, stdio: "inherit" });
   const web = await serve(path.join(__dirname, "..", "app", "www"));
   const appUrl = `http://127.0.0.1:${web.address().port}/`;
@@ -96,6 +96,7 @@ async function main() {
 
   // The simulated native side: the phone key (a wallet here) and the camera (a queue of codes).
   let created = false;
+  let createCalls = 0;
   let dataKey = null;
   let removed = false;
   let installer = null; // "com.android.vending" once installed from Google Play
@@ -103,6 +104,7 @@ async function main() {
   await page.exposeFunction("__nativeCall", async (name, arg) => {
     if (name === "status") return { exists: created, address: created ? phone.address : null, canAuth: true, hasDataKey: !!dataKey };
     if (name === "create") {
+      createCalls++;
       created = true;
       return { address: phone.address };
     }
@@ -339,6 +341,37 @@ async function main() {
   await see("ora configura il telefono con il titolare");
   const staleReset = removed && (await page.evaluate(() => localStorage.getItem("gcr.setup"))) === null;
 
+  // 9. The demonstration code (Google Play's reviewers): accepted only for the app's demonstration
+  // register; its phone already authorized, the data password in the code: ready at once, no fingerprint.
+  const mailsBeforeDemo = mails.length;
+  const demoPhone = ethers.Wallet.createRandom();
+  const foreignDemo = S.demoCode(ethers.Wallet.createRandom().address, 0, demoPhone.privateKey, password);
+  await page.getByPlaceholder("GCR1:…").fill(foreignDemo);
+  await click("Conferma");
+  await see("Codice non valido");
+  const demo = S.demoCode(r.address, r.block, demoPhone.privateKey, password);
+  await page.getByPlaceholder("GCR1:…").fill(demo);
+  await click("Conferma");
+  await see("non è più attivo"); // its phone not authorized yet
+  await O.setOperator(ctx, demoPhone.address, true); // ChainIntegrate, once, for the demonstration register
+  const callsBefore = createCalls;
+  await page.getByPlaceholder("GCR1:…").fill(demo);
+  await click("Conferma");
+  await see("Telefono dimostrativo");
+  await shot("demo-home");
+  await click("Giacenze");
+  await click("Officina Demo");
+  await page.getByPlaceholder("Scrivi il codice").fill("AR-300");
+  await click("Aggiungi");
+  await see("AR-300");
+  await click("Invia");
+  await see("Registrato.");
+  await click("Chiudi");
+  const demoSigned = (await readBack.readCylinder("AR-300")).state.movement === "stock_count";
+  await page.reload(); // a demonstration phone opens without the fingerprint
+  await see("Telefono dimostrativo");
+  const demoNoNative = createCalls === callsBefore;
+
   const relayerRpcUsed = reads.proxy > 0 && reads.direct === 0;
 
   // Results
@@ -351,7 +384,8 @@ async function main() {
     ["a revoked phone erases its key and data (A09)", removedOnRevoke && afterWipe.length === 0],
     ["a phone on a register no longer in use is set up again, its key erased", staleReset],
     ["the app reads through the relayer's proxy only", relayerRpcUsed],
-    ["one e-mail per document (steps 3, 3b and the two refill notes)", mails.length === 4 && /2026\/119/.test(mails[1].subject) && /R-2/.test(mails[3].subject)],
+    ["a demonstration code: only for the demonstration register, its phone authorized, ready at once", demoSigned && demoNoNative],
+    ["one e-mail per document (steps 3, 3b and the two refill notes)", mailsBeforeDemo === 4 && /2026\/119/.test(mails[1].subject) && /R-2/.test(mails[3].subject)],
     ["a cylinder back tested: the new test in its state", testedState && testedState.test && testedState.test.last === "2026-11"],
     ["a new cylinder's owner and test, as chosen", n2Info && n2Info.owner !== "supplier" && n2State && n2State.test && n2State.test.unreadable === true && ar301State && ar301State.test.due === "2033-09"],
     ["a refused document made again from the current state (A12)", /Consegna/.test(redoneText) && /AR-300/.test(redoneText)],

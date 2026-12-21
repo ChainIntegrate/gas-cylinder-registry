@@ -193,6 +193,31 @@ describe("relayer", function () {
     expect(mails).to.have.length(1);
   });
 
+  it("a demonstration register: its e-mails only to the configured addresses, its own daily limit", async function () {
+    await new Promise((res) => server.close(res));
+    const config = { chainId: 31337, factory: await factory.getAddress(), limits: { perIpPerMinute: 1000 }, demoRegistries: { [ctx.address.toLowerCase()]: { perDay: 2, mailTo: ["revisione@example.com"] } } };
+    const relayer = createRelayer({ provider: ethers.provider, wallet: relayerSigner, config, sendMail: async (m) => mails.push(m), logger: () => {} });
+    server = relayer.server;
+    await new Promise((res) => server.listen(0, "127.0.0.1", res));
+    base = `http://127.0.0.1:${server.address().port}`;
+    const send = async () => {
+      const op = await delivery(1);
+      const mail = facts(["chiunque@example.com", "altro@example.com"]); // typed by whoever has the code
+      return post("/gcr/document", { ...op, mail, mailSignature: await S.signMail(phone, ctx.address, op.digest, mail) });
+    };
+    const first = await send();
+    expect(first.status, JSON.stringify(first.body)).to.equal(200);
+    expect(await waitFor(first.body.hash)).to.include({ state: "confirmed", mail: "sent" });
+    expect(mails.map((m) => m.to)).to.deep.equal(["revisione@example.com"]);
+    // No mailTo: recorded, no e-mail at all.
+    config.demoRegistries[ctx.address.toLowerCase()].mailTo = [];
+    const second = await send();
+    expect(await waitFor(second.body.hash)).to.include({ state: "confirmed", mail: "not_sent" });
+    expect(mails).to.have.length(1);
+    // Its daily limit (2), lower than a register's.
+    expect((await send()).status).to.equal(429);
+  });
+
   it("refuses an e-mail not signed by the phone, or changed after signing", async function () {
     const op = await delivery(1);
     const mail = facts(["demo@example.com"]);
