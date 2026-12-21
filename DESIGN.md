@@ -402,6 +402,10 @@ Universal Profile.
 
 ## 10. Open points
 
+- **Stock count at the depot** (next release, asked 2026-12-21): today a stock count is made only at a
+  customer or a refill plant, and depot cylinders are registered at their first delivery or refill. To
+  add: "Depot" among the places of a stock count, which records the cylinders found there (location
+  `depot`) and registers new ones, with no e-mail to a customer.
 - **Barcode format** of the real labels: the normalization rules may need adjusting (§4.1).
 - **Refill plant documents**: what accompanies a cylinder sent to and back from refilling.
 - **Registering from a computer** (an office entering a stock count): the register allows it (any
