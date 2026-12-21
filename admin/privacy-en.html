@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>GasTrace privacy notice</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="guide">
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <img class="mark" src="logo.png" alt="">
+      <div><div class="name">GasTrace privacy notice</div><div class="tagline">The drivers' app, the reserved page and the documents' e-mails.</div></div>
+    </div>
+    <div class="top-actions">
+      <a class="button ghost" href="privacy.html" lang="it">Italiano</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <p>Last updated: {{DATE}}</p>
+      <p>GasTrace is a ChainIntegrate service for tracking a company's technical gas cylinders: the cylinders, their movements at customers and refill plants, the delivery, collection and refill documents. This notice explains which personal data the service processes, who is responsible for it and what your rights are. The Italian version prevails.</p>
+    </section>
+
+    <section class="panel" id="roles">
+      <h2>1. Who processes the data</h2>
+      <ul>
+        <li><strong>The company that uses GasTrace</strong> (the gas supplier) is the <strong>controller</strong> of the data of its cylinders, its customers and refill plants, its drivers and the documents. It decides what to record and whom to send the documents to. For this data, contact the company first: it must give you its own notice.</li>
+        <li><strong>ChainIntegrate</strong> provides the service and processes that data <strong>on the company's behalf</strong>, as <strong>processor</strong>, under its contract with the company.</li>
+        <li>ChainIntegrate is <strong>controller</strong> only of its own server's technical data (access logs) and of the activation and support requests it receives.</li>
+      </ul>
+      <p>ChainIntegrate: {{COMPANY_NAME}}, {{ADDRESS}}, VAT {{VAT}}. Privacy contact: <a href="mailto:{{EMAIL}}">{{EMAIL}}</a>.</p>
+    </section>
+
+    <section class="panel" id="data">
+      <h2>2. Which data and why</h2>
+      <h3>The company's data (encrypted)</h3>
+      <p>Cylinders (serial, gas, owner, periodic test), movements, customers and refill plants (name and e-mail addresses), settings and documents. They are <strong>encrypted on the phone or the computer</strong> before they leave, with a key only the company knows (the data password). ChainIntegrate cannot read them.</p>
+      <p>They are recorded on a <strong>permanent public register</strong> (the public LUKSO network), replicated on many computers around the world, which ensures that documents cannot be altered or deleted. Anyone can see that a register exists and when it is written, but not what it holds.</p>
+      <h3>The documents' e-mails</h3>
+      <p>When a driver closes a document, the app sends ChainIntegrate's server, encrypted only in transit (HTTPS), what is needed to write the e-mail: the recipients (the customer's addresses, the company's and up to three typed by the driver), the company's and the customer's names, the document's kind, number and date, the cylinders' serials and gases, any warnings. The server sends the e-mail only once the document is recorded.</p>
+      <h3>The drivers' app</h3>
+      <ul>
+        <li><strong>The phone's key</strong>: the app creates on the phone a key, protected by fingerprint or PIN, which signs the documents. Its public address, each document's time and the fact that it signed it are visible on the public register. If the company links a phone to a driver, their working times can be inferred from this.</li>
+        <li><strong>Code scanner</strong>: the app uses Google's code scanner (ML Kit, through Google Play services). The app has no camera permission. Google may collect diagnostic data on the scanner's working, under its own privacy policy.</li>
+        <li>The phone keeps, encrypted, the customers, the settings and the documents waiting to be sent.</li>
+        <li>The app does not use location, contacts, photos or other files, shows no ads and contains no analytics or tracking tools.</li>
+      </ul>
+      <h3>The reserved page</h3>
+      <p>The company signs in with its ChainIntegrate account. The page shows the account's public name, read from its public profile. If you choose "Remember on this device for 1 hour", the data key stays in the browser, encrypted, for one hour.</p>
+      <h3>Handover alerts</h3>
+      <p>The e-mail addresses the company gives for the register's handover alerts are kept on ChainIntegrate's server, which uses them only for those alerts.</p>
+      <h3>Technical data and support</h3>
+      <p>The server records, like any website, the IP address and time of requests, for security and to limit abuse. Activation and support requests reach ChainIntegrate by e-mail.</p>
+    </section>
+
+    <section class="panel" id="bases">
+      <h2>3. Legal bases</h2>
+      <ul>
+        <li>For the company's data and the documents' e-mails: the bases set by the company as controller (usually its contracts with customers, the legal duties on transport documents and the legitimate interest in tracing cylinders).</li>
+        <li>For the server's technical data: ChainIntegrate's legitimate interest in the service's security.</li>
+        <li>For activation and support: the contract with the company and answering its requests.</li>
+      </ul>
+    </section>
+
+    <section class="panel" id="retention">
+      <h2>4. How long</h2>
+      <ul>
+        <li><strong>Recorded data</strong> on the public register: <strong>forever</strong>, encrypted. It cannot be deleted; without the data password it stays unreadable. A removed customer's name is archived, not deleted.</li>
+        <li><strong>The documents' e-mails</strong> on the server: until sent and in any case <strong>no longer than 7 days</strong>; afterwards only the note "sent to n recipients" remains, with no addresses or content.</li>
+        <li><strong>Handover alert addresses</strong>: while the register is in use or until the company changes them.</li>
+        <li><strong>Server access logs</strong>: {{LOG_DAYS}} days.</li>
+        <li><strong>Data on the phone</strong>: while the app is installed and the phone authorized; a revoked phone erases its keys and its data.</li>
+      </ul>
+    </section>
+
+    <section class="panel" id="recipients">
+      <h2>5. Who receives the data</h2>
+      <ul>
+        <li>The documents' e-mail recipients, chosen by the company and the driver.</li>
+        <li>ChainIntegrate's server provider ({{HOSTING}}) and e-mail provider ({{SMTP}}), as sub-processors.</li>
+        <li>Google, for the app's code scanner.</li>
+        <li>The public register, only encrypted (except the phone key's address and the documents' times).</li>
+      </ul>
+      <p>The data is not sold or used for advertising.</p>
+    </section>
+
+    <section class="panel" id="rights">
+      <h2>6. Your rights</h2>
+      <p>You can ask for access to, rectification, erasure, restriction and portability of your data, and object to its processing. For the company's data, contact the company; if you write to ChainIntegrate, we will forward the request. Data already recorded cannot be deleted from the public register: it can be corrected by a new document, which stays in the history. You can lodge a complaint with the Italian data protection authority, the Garante per la protezione dei dati personali (<a href="https://www.garanteprivacy.it">www.garanteprivacy.it</a>).</p>
+    </section>
+
+    <section class="panel" id="changes">
+      <h2>7. Changes</h2>
+      <p>If the service changes, we will update this page and the date at the top.</p>
+    </section>
+  </main>
+
+  <footer>GasTrace is a ChainIntegrate service. · <a href="guide.html">Guide</a> · Support: <a href="mailto:info@chainintegrate.it">info@chainintegrate.it</a></footer>
+</div>
+</body>
+</html>

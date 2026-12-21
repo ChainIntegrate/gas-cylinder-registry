@@ -241,6 +241,7 @@ const T = {
     },
     footer: "GasTrace è un servizio di ChainIntegrate.",
     guide: "Guida",
+    privacy: "Privacy",
     support: "Assistenza",
   },
   en: {
@@ -471,6 +472,7 @@ const T = {
     },
     footer: "GasTrace is a ChainIntegrate service.",
     guide: "Guide",
+    privacy: "Privacy",
     support: "Support",
   },
 };

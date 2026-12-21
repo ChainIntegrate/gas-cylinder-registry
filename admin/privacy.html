@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Informativa privacy di GasTrace</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="guide">
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <img class="mark" src="logo.png" alt="">
+      <div><div class="name">Informativa privacy di GasTrace</div><div class="tagline">L'app degli autisti, la pagina riservata e le e-mail dei documenti.</div></div>
+    </div>
+    <div class="top-actions">
+      <a class="button ghost" href="privacy-en.html" lang="en">English</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <p>Ultimo aggiornamento: {{DATA}}</p>
+      <p>GasTrace è un servizio di ChainIntegrate per tenere traccia delle bombole di gas tecnico di un'azienda: le bombole, i loro movimenti presso clienti e centri di ricarica, i documenti di consegna, ritiro e ricarica. Questa informativa spiega quali dati personali tratta il servizio, chi ne è responsabile e quali diritti hai.</p>
+    </section>
+
+    <section class="panel" id="ruoli">
+      <h2>1. Chi tratta i dati</h2>
+      <ul>
+        <li><strong>L'azienda che usa GasTrace</strong> (il fornitore del gas) è il <strong>titolare del trattamento</strong> dei dati delle sue bombole, dei suoi clienti e centri di ricarica, dei suoi autisti e dei documenti. Decide cosa registrare e a chi inviare i documenti. Per questi dati rivolgiti prima di tutto all'azienda: ti deve fornire la propria informativa.</li>
+        <li><strong>ChainIntegrate</strong> fornisce il servizio e tratta quei dati <strong>per conto dell'azienda</strong>, come <strong>responsabile del trattamento</strong>, secondo il contratto con l'azienda.</li>
+        <li>ChainIntegrate è <strong>titolare</strong> solo dei dati tecnici del proprio server (registri di accesso) e delle richieste di attivazione e assistenza che riceve.</li>
+      </ul>
+      <p>ChainIntegrate: {{RAGIONE_SOCIALE}}, {{SEDE}}, P.IVA {{PIVA}}. Contatto per la privacy: <a href="mailto:{{EMAIL}}">{{EMAIL}}</a>.</p>
+    </section>
+
+    <section class="panel" id="dati">
+      <h2>2. Quali dati e perché</h2>
+      <h3>Dati dell'azienda (cifrati)</h3>
+      <p>Bombole (matricola, gas, proprietario, collaudo), movimenti, clienti e centri di ricarica (nome e indirizzi e-mail), impostazioni e documenti. Sono <strong>cifrati sul telefono o sul computer</strong> prima di partire, con una chiave che conosce solo l'azienda (la password dei dati). ChainIntegrate non può leggerli.</p>
+      <p>Vengono registrati su un <strong>registro pubblico permanente</strong> (la rete pubblica LUKSO), replicato su molti computer nel mondo, che garantisce che i documenti non possano essere modificati né cancellati. Chiunque può vedere che un registro esiste e quando viene scritto, ma non il contenuto.</p>
+      <h3>Le e-mail dei documenti</h3>
+      <p>Quando un autista chiude un documento, l'app invia al server di ChainIntegrate, cifrati solo durante il trasferimento (HTTPS), i dati necessari a scrivere l'e-mail: destinatari (gli indirizzi del cliente, quelli dell'azienda e fino a tre scritti dall'autista), nome dell'azienda e del cliente, tipo, numero e data del documento, matricole e gas delle bombole, eventuali avvisi. Il server invia l'e-mail solo dopo che il documento è registrato.</p>
+      <h3>L'app degli autisti</h3>
+      <ul>
+        <li><strong>Chiave del telefono</strong>: l'app crea sul telefono una chiave, protetta da impronta o PIN, che firma i documenti. Il suo indirizzo pubblico, l'ora di ogni documento e il fatto che l'abbia firmato sono visibili sul registro pubblico. Se l'azienda collega un telefono a un autista, da questi dati si possono ricavare i suoi orari di lavoro.</li>
+        <li><strong>Lettore di codici</strong>: l'app usa il lettore di codici di Google (ML Kit, tramite Google Play Services). L'app non ha il permesso della fotocamera. Google può raccogliere dati diagnostici sul funzionamento del lettore, secondo le proprie norme sulla privacy.</li>
+        <li>Sul telefono restano, cifrati, i clienti, le impostazioni e i documenti in attesa di invio.</li>
+        <li>L'app non usa la posizione, i contatti, le foto o altri file, non mostra pubblicità e non contiene strumenti di analisi o tracciamento.</li>
+      </ul>
+      <h3>La pagina riservata</h3>
+      <p>L'azienda vi accede con il proprio account ChainIntegrate. La pagina mostra il nome pubblico dell'account, letto dal suo profilo pubblico. Se scegli "Ricorda su questo dispositivo per 1 ora", la chiave dei dati resta nel browser, cifrata, per un'ora.</p>
+      <h3>Avvisi di cessione</h3>
+      <p>Gli indirizzi e-mail che l'azienda indica per gli avvisi di cessione del registro sono conservati sul server di ChainIntegrate, che li usa solo per quegli avvisi.</p>
+      <h3>Dati tecnici e assistenza</h3>
+      <p>Il server registra, come ogni sito web, l'indirizzo IP e l'ora delle richieste, per sicurezza e per limitare gli abusi. Le richieste di attivazione e di assistenza arrivano per e-mail a ChainIntegrate.</p>
+    </section>
+
+    <section class="panel" id="basi">
+      <h2>3. Basi giuridiche</h2>
+      <ul>
+        <li>Per i dati dell'azienda e le e-mail dei documenti: le basi stabilite dall'azienda titolare (di norma il contratto con i clienti, gli obblighi di legge sui documenti di trasporto e il legittimo interesse alla tracciabilità delle bombole).</li>
+        <li>Per i dati tecnici del server: il legittimo interesse di ChainIntegrate alla sicurezza del servizio.</li>
+        <li>Per l'attivazione e l'assistenza: il contratto con l'azienda e la risposta alle sue richieste.</li>
+      </ul>
+    </section>
+
+    <section class="panel" id="conservazione">
+      <h2>4. Per quanto tempo</h2>
+      <ul>
+        <li><strong>Dati registrati</strong> sul registro pubblico: <strong>per sempre</strong>, in forma cifrata. Non si possono cancellare; senza la password dei dati restano illeggibili. Il nome di un cliente rimosso viene archiviato, non cancellato.</li>
+        <li><strong>E-mail dei documenti</strong> sul server: fino all'invio e comunque <strong>non oltre 7 giorni</strong>; dopo resta solo l'annotazione "inviata a n destinatari", senza indirizzi né contenuto.</li>
+        <li><strong>Indirizzi per gli avvisi di cessione</strong>: finché il registro è attivo o finché l'azienda li cambia.</li>
+        <li><strong>Registri di accesso del server</strong>: {{LOG_GIORNI}} giorni.</li>
+        <li><strong>Dati sul telefono</strong>: finché l'app è installata e il telefono autorizzato; un telefono revocato cancella le proprie chiavi e i propri dati.</li>
+      </ul>
+    </section>
+
+    <section class="panel" id="destinatari">
+      <h2>5. A chi vanno i dati</h2>
+      <ul>
+        <li>Ai destinatari delle e-mail dei documenti, scelti dall'azienda e dall'autista.</li>
+        <li>A chi fornisce a ChainIntegrate il server ({{HOSTING}}) e l'invio della posta ({{SMTP}}), come sub-responsabili.</li>
+        <li>A Google, per il lettore di codici dell'app.</li>
+        <li>Al registro pubblico, solo in forma cifrata (salvo l'indirizzo della chiave del telefono e l'ora dei documenti).</li>
+      </ul>
+      <p>I dati non vengono venduti né usati per pubblicità.</p>
+    </section>
+
+    <section class="panel" id="diritti">
+      <h2>6. I tuoi diritti</h2>
+      <p>Puoi chiedere accesso, rettifica, cancellazione, limitazione, portabilità dei tuoi dati e opporti al trattamento. Per i dati dell'azienda rivolgiti all'azienda; se scrivi a ChainIntegrate, inoltreremo la richiesta. Un dato già registrato non si può cancellare dal registro pubblico: si può correggere con un nuovo documento, che resta nello storico. Puoi presentare reclamo al Garante per la protezione dei dati personali (<a href="https://www.garanteprivacy.it">www.garanteprivacy.it</a>).</p>
+    </section>
+
+    <section class="panel" id="modifiche">
+      <h2>7. Modifiche</h2>
+      <p>Se il servizio cambia, aggiorneremo questa pagina e la data in alto.</p>
+    </section>
+  </main>
+
+  <footer>GasTrace è un servizio di ChainIntegrate. · <a href="guida.html">Guida</a> · Assistenza: <a href="mailto:info@chainintegrate.it">info@chainintegrate.it</a></footer>
+</div>
+</body>
+</html>
