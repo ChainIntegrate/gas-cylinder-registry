@@ -69,8 +69,8 @@ exchange: the company never holds LYX). Government app: no. Health: no. Target a
 (company drivers). Content rating questionnaire: a business tool with no user-generated public content
 (expected PEGI 3 / Everyone).
 
-**Privacy policy URL.** Required by the Console: GasTrace's privacy notice (P-01, still to write and to
-publish on gastrace.chainintegrate.it).
+**Privacy policy URL.** `https://gastrace.chainintegrate.it/privacy.html` (English:
+`privacy-en.html`): GasTrace's notice (P-01), the holder's name added on the server ([DEPLOY.md](../DEPLOY.md#5-the-site-on-the-server)).
 
 **App access** (needed before closed testing and production, not for internal testing). The app works only
 on a phone set up with a register's setup code and authorized by its owner. Google's reviewers need

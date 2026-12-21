@@ -51,7 +51,7 @@ relayer that use it), **Owner** (operational, outside the code).
 | I-07 | The server's address in a public document | **Fixed** (still in the history) | `35b68f1` |
 | X-04 | Side-loaded APK and extension | **Owner**: managed distribution (Play, MDM, Chrome Web Store) before real customers | |
 | X-05 | One server for every service; shared SMTP credentials; a tools key on the server | **Owner**: separate SMTP credentials, off-site backups, the tools key off the server | |
-| P-01 · A16 | No privacy notice, processor agreement or employee information | **Owner**, with the supplier and an adviser, before real data | |
+| P-01 · A16 | No privacy notice, processor agreement or employee information | **Owner**, with the supplier and an adviser, before real data | Partly: GasTrace's notice (`admin/privacy.html`, 2026-12-21), to be reviewed by an adviser; the supplier's own notices and the processor agreement remain |
 
 ## Verification of 2026-11-20 (version 2)
 

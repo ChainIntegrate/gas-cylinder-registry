@@ -164,6 +164,20 @@ for u in /.git/config /admin-config.json /../relayer/relay.js; do curl -s $R -o 
 curl -s $R -o /dev/null -w "%{http_code} %{redirect_url}\n" http://gastrace.chainintegrate.it/      # 301 to https
 ```
 
+**The privacy notice** (`privacy.html`, `privacy-en.html`, the URL given to Google Play): the holder's
+name is added by nginx from a file on the server only, never in the repository. Without the file the page
+says just "ChainIntegrate".
+
+```bash
+sudo cp /var/www/gas-cylinder-registry/tools/nginx/gastrace-privacy.example.conf /etc/nginx/snippets/gastrace-privacy.conf
+sudo nano /etc/nginx/snippets/gastrace-privacy.conf     # the real name in place of "First Last"
+sudo nginx -t && sudo systemctl reload nginx
+curl -s $R https://gastrace.chainintegrate.it/privacy.html | grep -o "<p>ChainIntegrate[^.]*"
+```
+
+The notice states 14 days for the access logs: Ubuntu's default `/etc/logrotate.d/nginx` (`rotate 14`);
+change the page if that changes.
+
 ## 6. The extension's catalog (up-onboarding, in its own conversation)
 
 In `extension/shared/catalog.js`, project `gas-cylinders`: `CYLINDER_FACTORY` = the factory's address and
