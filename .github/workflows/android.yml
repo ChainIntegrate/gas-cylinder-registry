@@ -142,13 +142,13 @@ jobs:
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/gascylinders.p12" --ks-type PKCS12 \
             --ks-key-alias "${GCR_KEY_ALIAS:-gascylinders}" --ks-pass env:GCR_KEYSTORE_PASSWORD --key-pass env:GCR_KEYSTORE_PASSWORD \
             --out "gastrace-$GITHUB_REF_NAME.apk" "$RUNNER_TEMP/aligned.apk"
-          rm -f "$RUNNER_TEMP/gascylinders.p12"
           # The App Bundle for Google Play: signed with the same key (jarsigner, from the runner's JDK).
           cp gastrace-*-unsigned.aab "gastrace-$GITHUB_REF_NAME.aab"
           js=$(command -v jarsigner || echo "$JAVA_HOME/bin/jarsigner")
           "$js" -keystore "$RUNNER_TEMP/gascylinders.p12" -storetype PKCS12 \
             -storepass:env GCR_KEYSTORE_PASSWORD -keypass:env GCR_KEYSTORE_PASSWORD \
-            "gastrace-$GITHUB_REF_NAME.aab" "${GCR_KEY_ALIAS:-gascylinders}" > /dev/null
+            "gastrace-$GITHUB_REF_NAME.aab" "${GCR_KEY_ALIAS:-gascylinders}"
+          rm -f "$RUNNER_TEMP/gascylinders.p12"
           "$js" -verify "gastrace-$GITHUB_REF_NAME.aab" | grep -q "jar verified" || { echo "::error::the App Bundle's signature does not verify"; exit 1; }
           certs=$("$tools/apksigner" verify --print-certs "gastrace-$GITHUB_REF_NAME.apk")
           fp=$(echo "$certs" | grep -m1 'certificate SHA-256 digest' | sed 's/.*digest: //')
