@@ -76,7 +76,11 @@ exchange: the company never holds LYX). Government app: no. Health: no. Target a
 on a phone set up with a register's setup code and authorized by its owner. Google's reviewers need
 instructions that work without contacting anyone: a demonstration register with sample data, a phone
 setup code that stays valid, and a register owner that authorizes new phones automatically, or a
-reviewer phone already authorized. To prepare before closed testing.
+reviewer phone already authorized. To prepare before closed testing. The Console's form cannot be saved
+without ticking "the access details give full access", so it stays unsaved (not needed for internal
+testing). Planned: a demo setup code (app 0.3.3) that the app accepts only for a demo register with
+sample data, carrying an authorized phone key and the data key, so that a reviewer skips steps 2 to 4;
+its phone is never revoked. Then the code goes in the form (in English) and the box is ticked.
 
 **Closed testing before production.** A new personal developer account needs a closed test with at least
 12 testers for 14 days in a row before production (check in the Console for this app).
