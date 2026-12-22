@@ -1,6 +1,6 @@
 # Design
 
-How GasTrace works, as implemented: version 2 of the contracts and what uses it (the app 0.3.0, the admin
+How GasTrace works, as implemented: version 2 of the contracts and what uses it (the app 0.3.3, the admin
 page, the operator page, the owner tools, the relayer). Decisions are explained where they matter; what
 is left open is at the end. The examples use the fictional supplier **Argonia Gas Tecnici**.
 

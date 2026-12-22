@@ -64,6 +64,7 @@ address), and save an existing one with `use-registry <address>`.
 | `status` | The register: name, owner, phones, cylinders, key wraps |
 | `phone-setup` | The setup code and its QR in the terminal (the admin page shows the same) |
 | `use-registry <address>` | Save a register created earlier into the config file |
+| `demo-code <setup code>` | The demonstration register only (sample data; Google Play's reviewers): asks and checks its data password, makes a new phone key, prints the phone code to authorize from that register's admin page and the demonstration code (`GCRDEMO1:…`, for the Play Console only). Needs no key file |
 | `transfer-factory <address>` | Hand the factory over to ChainIntegrate's Universal Profile, in one final step: the address must answer as a profile (LSP0), and you retype its last six characters |
 
 For an owner with a key file (`--owner-keystore` at creation), the owner operations are here too:

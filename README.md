@@ -7,9 +7,11 @@ phones: see [DESIGN.md](DESIGN.md), "Who holds the data key"). Drivers scan the 
 app at delivery, collection, stock count and refill, with each cylinder's owner and periodic test; the
 supplier manages the register from a web page; nobody at the supplier ever holds LYX.
 
-**Status: version 2, live on LUKSO mainnet** (2026-11-20): the contracts' version 2, the app 0.3.0, the
-admin and operator pages and the relayer; no supplier's register yet. A first external review
-(2026-11-13) and how each point was handled: [docs/security-review-2026-11.md](docs/security-review-2026-11.md).
+**Status: version 2, live on LUKSO mainnet** (since 2026-11-20): the contracts' version 2, the app 0.3.3
+(Google Play closed testing, and the signed APK), the admin and operator pages, the relayer and the
+privacy notice; a test register with sample data (also Google Play's demonstration register), the first
+supplier's register to follow. The external reviews (2026-11-13, and two of version 2 on 2026-11-20) and
+how each point was handled: [docs/security-review-2026-11.md](docs/security-review-2026-11.md).
 Version 1 served a demo with fictional data and is no longer used ([DESIGN.md §6.4](DESIGN.md)).
 
 ## The parts
@@ -18,11 +20,11 @@ Version 1 served a demo with fictional data and is no longer used ([DESIGN.md §
 |---|---|---|---|
 | **Contracts** | The register (one LSP8 collection per supplier) and the factory that creates them; version 2 in use | `contracts/` | [DESIGN.md](DESIGN.md) |
 | **Shared library** | Encryption, key wraps and epochs, identifiers, formats, EIP-712 types, the signed e-mail | `shared/` | [DESIGN.md](DESIGN.md) |
-| **Drivers' app "GasTrace"** | Android (Capacitor): scan, deliver, collect, stock count, refill; new cylinders' owner and periodic test; signs with a key kept on the phone | `app/`, `android/` | [docs/app.md](docs/app.md) |
-| **Admin page "GasTrace"** | The supplier's web page: activation request, the data key prepared at the first sign-in, overview, cylinders (owner, periodic test) and their history, corrections, documents, customers, phones, settings, handover, a new data key, data download (CSV); signed in with the ChainIntegrate Account extension | `admin/` | [docs/admin.md](docs/admin.md) |
-| **Relayer** | Sends the signed operations, pays the gas, sends each document's e-mail, alerts when a register's handover starts | `relayer/` | [relayer/README.md](relayer/README.md) |
-| **Operator page** | ChainIntegrate's page to create a supplier's register from the browser (`operator.html`), signed by ChainIntegrate's Universal Profile | `admin/` | [docs/admin.md](docs/admin.md#the-operator-page-chainintegrate-only) |
-| **ChainIntegrate's tools** | Command line: deploy the factory, hand it to ChainIntegrate's profile, create registers, verify the source, owner operations for an owner using a key file | `scripts/` | [docs/owner-tools.md](docs/owner-tools.md) |
+| **Drivers' app "GasTrace"** | Android (Capacitor): scan, deliver, collect, stock count (at the depot, a customer or a refill plant), refill; new cylinders' owner and periodic test; signs with a key kept on the phone; from Google Play or the signed APK; a demonstration code for Google Play's reviewers | `app/`, `android/` | [docs/app.md](docs/app.md), [docs/play-store.md](docs/play-store.md) |
+| **Admin page "GasTrace"** | The supplier's web page: activation request, the data key prepared at the first sign-in, overview, cylinders (owner, periodic test) and their history, corrections, documents, customers, phones, settings, handover, a new data key, data download (CSV); signed in with ChainIntegrate Account (the extension on a computer, or the Android app), showing the account's name; the users' guide and the privacy notice | `admin/` | [docs/admin.md](docs/admin.md) |
+| **Relayer** | Sends the signed operations, pays the gas, sends each document's e-mail, forwards the app's and the pages' reads to ChainIntegrate's node (`/gcr/rpc`), gives an account's public name, alerts when a register's handover starts, announces app releases | `relayer/` | [relayer/README.md](relayer/README.md) |
+| **Operator page** | ChainIntegrate's page (`operator.html`), signed by ChainIntegrate's Universal Profile: creates a supplier's register, sets its handover alert addresses, lists each register with what it still needs | `admin/` | [docs/admin.md](docs/admin.md#the-operator-page-chainintegrate-only) |
+| **ChainIntegrate's tools** | Command line: deploy the factory, hand it to ChainIntegrate's profile, create registers, verify the source, the demonstration code, owner operations for an owner using a key file | `scripts/` | [docs/owner-tools.md](docs/owner-tools.md) |
 
 How they fit together:
 
@@ -45,10 +47,12 @@ How they fit together:
 | Relayer | https://gastrace.chainintegrate.it/gcr/info |
 | Operator page | https://gastrace.chainintegrate.it/operator.html (ChainIntegrate only) |
 | Users' guide | https://gastrace.chainintegrate.it/guida.html (Italian), [guide.html](https://gastrace.chainintegrate.it/guide.html) (English): activation, the owner's page and the drivers' app in plain words |
+| Privacy notice | https://gastrace.chainintegrate.it/privacy.html (Italian), [privacy-en.html](https://gastrace.chainintegrate.it/privacy-en.html) (English); the holder's name added on the server ([DEPLOY.md](DEPLOY.md#5-the-site-on-the-server)) |
 | Factory (version 2) | [`0xd60146C03f288fCeEEdB90731f162fF57F7ebdd2`](https://explorer.execution.mainnet.lukso.network/address/0xd60146C03f288fCeEEdB90731f162fF57F7ebdd2) (block 8803983, source verified), owned by ChainIntegrate's Universal Profile `0x4a26…8c27` |
 | Register implementation (version 2) | [`0xaC0D8EffB68C5FE9F291dd34570dD2f6c53026af`](https://explorer.execution.mainnet.lukso.network/address/0xaC0D8EffB68C5FE9F291dd34570dD2f6c53026af) (source verified; registers are its clones) |
-| App | [Releases](https://github.com/ChainIntegrate/gas-cylinder-registry/releases) (`gastrace-v<version>.apk`, and the `.aab` for Google Play from 0.3.2); Google Play closed testing ([docs/play-store.md](docs/play-store.md)) |
-| Extension | ChainIntegrate Account 0.6.1 or later (up-onboarding), with version 2 in its catalog |
+| App | 0.3.3: Google Play, package `it.chainintegrate.gascylinders`, closed testing (join: https://play.google.com/apps/testing/it.chainintegrate.gascylinders); [Releases](https://github.com/ChainIntegrate/gas-cylinder-registry/releases) (`gastrace-v<version>.apk`, and the `.aab` for Google Play from 0.3.2) ([docs/play-store.md](docs/play-store.md)) |
+| Demonstration register | [`0x934B10e6f505FFCc8e77e66D7a0118Ae14cfD37f`](https://explorer.execution.mainnet.lukso.network/address/0x934B10e6f505FFCc8e77e66D7a0118Ae14cfD37f) (block 8993750): sample data only; the app's `demoRegistry` and the relayer's `demoRegistries` (Google Play's reviewers) |
+| ChainIntegrate Account | The extension 0.6.1 or later on a computer, or the Android app 0.1.7 or later (up-onboarding), with version 2 in its catalog |
 | Version 1 (no longer used) | Factory [`0xA128e7162fa8Dc779bf31EF569F06B53a499A50e`](https://explorer.execution.mainnet.lukso.network/address/0xA128e7162fa8Dc779bf31EF569F06B53a499A50e) (block 8774243), implementation [`0x3075ED17F09E0006cECC0D7e67Fe7E7A4Dc95b00`](https://explorer.execution.mainnet.lukso.network/address/0x3075ED17F09E0006cECC0D7e67Fe7E7A4Dc95b00), demo register [`0xEae1a8B84977694e5c9925028a23599bc345b801`](https://explorer.execution.mainnet.lukso.network/address/0xEae1a8B84977694e5c9925028a23599bc345b801) (fictional data) |
 
 How it was published, step by step: [DEPLOY.md](DEPLOY.md).
@@ -61,11 +65,12 @@ contracts/   GasCylinderRegistryV2.sol, GasCylinderRegistryFactoryV2.sol (versio
 shared/      encryption, identifiers, formats, EIP-712, e-mail; used by the app, the page, the relayer, the tools
 app/         the drivers' app: logic, interface, native bridge, icon (built into app/www)
 android/     the Capacitor Android project: the phone key plugin (DeviceKeyPlugin), signing
-admin/       the admin and operator pages (src/), the users' guide (guida.html, guide.html), their build (www/, committed)
+admin/       the admin and operator pages (src/), the users' guide (guida.html, guide.html), the privacy notice
+             (privacy.html, privacy-en.html), their build (www/, committed)
 relayer/     the relayer service, its systemd unit and configuration example
 scripts/     ChainIntegrate's tools, builds, the browser tests (ui-demo, admin-demo, operator-demo), source verification
 test/        contract (versions 1 and 2), library, relayer, owner tools, app logic, admin export and phone vault tests (Hardhat)
-tools/nginx/ the site's nginx configuration
+tools/nginx/ the site's nginx configuration (and the example of the privacy notice's holder snippet)
 docs/        the guides of the app, the admin page, the tools and Google Play; the external review's record
 ```
 
@@ -92,8 +97,9 @@ node scripts/build-admin.js         # admin/www
 node scripts/export-abi.js          # after changing the contracts: ABIs for the tools, relayer, app, page
 ```
 
-GitHub Actions runs all of it at every push and builds the APK; a release `v<versionName>` attaches the
-signed APK ([docs/app.md](docs/app.md#releases-and-signing)).
+GitHub Actions runs all of it at every push and builds the APK and the App Bundle; a release
+`v<versionName>` attaches the signed APK and `.aab` ([docs/app.md](docs/app.md#releases-and-signing)); the
+`.aab` goes to the Play Console ([docs/play-store.md](docs/play-store.md)).
 
 ## Rules of this repository
 

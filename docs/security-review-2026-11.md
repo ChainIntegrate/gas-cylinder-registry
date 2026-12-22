@@ -49,7 +49,7 @@ relayer that use it), **Owner** (operational, outside the code).
 | A20 · D-08…D-15 | Documents that overstated or no longer matched the code | **Fixed** | `2ff8b8f`, `56ba678`, `92aef85` |
 | A22 · I-08 | Test requirements unwritten; Windows line endings | **Fixed** | `35b68f1` |
 | I-07 | The server's address in a public document | **Fixed** (still in the history) | `35b68f1` |
-| X-04 | Side-loaded APK and extension | **Owner**: managed distribution (Play, MDM, Chrome Web Store) before real customers | |
+| X-04 | Side-loaded APK and extension | **Owner**: managed distribution (Play, MDM, Chrome Web Store) before real customers | Partly: the app on Google Play (closed testing, 2026-12-22, same release key); the APK stays as an alternative; the extension's distribution is up-onboarding's |
 | X-05 | One server for every service; shared SMTP credentials; a tools key on the server | **Owner**: separate SMTP credentials, off-site backups, the tools key off the server | |
 | P-01 · A16 | No privacy notice, processor agreement or employee information | **Owner**, with the supplier and an adviser, before real data | Partly: GasTrace's notice (`admin/privacy.html`, 2026-12-21), to be reviewed by an adviser; the supplier's own notices and the processor agreement remain |
 
@@ -102,7 +102,7 @@ repository's assessment where it differs and the item of the first verification 
 | F09 | Medium | Owner | Privacy package: public register names and symbols (to keep neutral), phone addresses and times, the relayer's journal and e-mails in plaintext, retention, roles and agreements | P-01 | Open (owner) |
 | F10 | Medium | Low | The e-mail's facts and recipients are the phone's, not checked against the customer list | R-04 | Open |
 | F11 | Medium | Info | An authorized phone can record false or unreadable states within its authority: an operational limit (issued phones, revocation, reconciliation) | N-05 | Documented limit |
-| F12 | Medium | Owner | Release integrity: APK signer and provenance not established, distribution outside a store | R-06, X-04 | Open |
+| F12 | Medium | Owner | Release integrity: APK signer and provenance not established, distribution outside a store | R-06, X-04 | Partly: Google Play (Play App Signing with the release key, the signer's SHA-256 in each release's notice); provenance (R-06) open |
 | F13 | Medium | Info | Recovery and handover need a company process: who keeps each recovery item; after a handover, phones and data key carried over | N-04, U-09 | Open |
 | F16 | Low | Low | A document's year from the phone's time zone | A10 (rest) | Open |
 | F17 | Medium | Low | Register discovery and history reads scan logs with unbounded batches; one node failure stops the view; growth. From 0.3.1 the reads go through the relayer's proxy to ChainIntegrate's node (bounded ranges, a per-IP budget), no longer to the public node | DESIGN §10 "Scale" | Open (partly) |

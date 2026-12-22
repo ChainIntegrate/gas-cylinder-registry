@@ -27,6 +27,11 @@ handover watch from block 8803983) on the server; extension 0.6.1 with version 2
 release v0.3.0. Version 1's factory and demo register are no longer used. Steps 2 to 7 below are the
 first installation, kept as the procedure for a new server; on this server they are done.
 
+**Since then**: the read proxy through ChainIntegrate's node and app 0.3.1 (step 10); the handover alert
+addresses set from the operator page and the account's name in the page; on 2026-12-21 and 22 the
+privacy notice (step 5), app 0.3.2 and 0.3.3 on Google Play with the demonstration register (step 11):
+the review passed, closed testing open.
+
 | Part | Where | Port |
 |---|---|---|
 | Admin page | nginx, root `/var/www/gas-cylinder-registry/admin/www` | none (static) |
@@ -285,6 +290,30 @@ Then publish the release `v0.3.1` and announce it in `/etc/gcr-relayer/app-relea
 0.3.0 keep reading LUKSO's public node until they update. A phone still set up on the version 1 demo
 register shows "Register no longer in use" and "Set up again".
 
+## 11. Google Play, the privacy notice and app 0.3.3
+
+Done on 2026-12-21 and 22 ([docs/play-store.md](docs/play-store.md)): the app on Google Play with the same
+release key (Play App Signing from the `.p12`, PEPK), internal testing with 0.3.2, then 0.3.3; the store
+listing, the declarations and the privacy notice's URL; the review passed and closed testing is open.
+
+On the server, once:
+
+```bash
+cd /var/www/gas-cylinder-registry && sudo git pull --ff-only
+sudo cp tools/nginx/gastrace.chainintegrate.it.conf /etc/nginx/sites-available/gastrace.chainintegrate.it
+sudo tee /etc/nginx/snippets/gastrace-privacy.conf > /dev/null <<'SNIP'
+sub_filter '<!--holder-->' ' (<the holder's name>)';
+sub_filter_once on;
+SNIP
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+The demonstration register (sample data only, `0x934B10e6f505FFCc8e77e66D7a0118Ae14cfD37f`): in
+`/etc/gcr-relayer/config.json`, `"demoRegistries": { "0x934B…D37f": { "perDay": 30, "mailTo":
+["info@chainintegrate.it"] } }`, then `sudo systemctl restart gcr-relayer`. Its demonstration code was made
+with `node scripts/owner.js demo-code <setup code>` (in `~/gastrace-tools`), its phone authorized from that
+register's admin page, the code given only in the Play Console's access details.
+
 ## Every update
 
 ```bash
@@ -296,7 +325,8 @@ sudo git log -1 --format="%h %s"                  # the clone belongs to root: g
 
 The page is served from the clone (`admin/www`) with `Cache-Control: no-cache`: a pull is enough.
 
-After an app release (its build attached the APK), announce it to the phones: write the version and the
-APK link in `/etc/gcr-relayer/app-release.json` ([relayer/README.md](relayer/README.md#announce-a-new-app-release)).
+After an app release (its build attached the APK and the `.aab`): upload the `.aab` to the Play Console's
+testing track (phones installed from Google Play are updated by it); for phones with the APK, write the
+version and the APK link in `/etc/gcr-relayer/app-release.json` ([relayer/README.md](relayer/README.md#announce-a-new-app-release)).
 The first time, also add `"appReleaseFile": "/etc/gcr-relayer/app-release.json"` to
 `/etc/gcr-relayer/config.json` and restart the relayer.

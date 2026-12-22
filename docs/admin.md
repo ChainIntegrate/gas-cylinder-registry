@@ -99,6 +99,12 @@ settings, customers, phones; installing the app, setup, delivery and collection,
 saved as WebP; the setup QR in the phones picture is blurred. When the app's or the page's wording
 changes, change the guide and its pictures with it.
 
+`privacy.html` (Italian) and `privacy-en.html` (English), linked from the page's and the guide's footer:
+GasTrace's privacy notice, also the Play Console's privacy URL. Static pages like the guide; the holder's
+name is not in the repository: nginx adds it from a snippet on the server
+([DEPLOY.md](../DEPLOY.md#5-the-site-on-the-server)). When what the service keeps or sends changes,
+change the notice and its date with it.
+
 ## The operator page (ChainIntegrate only)
 
 `https://gastrace.chainintegrate.it/operator.html` (not indexed): ChainIntegrate creates a supplier's

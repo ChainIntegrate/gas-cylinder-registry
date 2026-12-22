@@ -147,7 +147,9 @@ the phones with an older version then show "È disponibile una nuova versione di
 **Scarica** button. The driver taps it, the browser downloads the APK, and Android installs it over the
 old one (the same steps as the first install: open the downloaded file, allow the install). The data on
 the phone (its key, the unlocked register, documents waiting to be sent) stays. The notice appears from
-version 0.2.1 on: a phone with 0.2.0 is updated by hand once.
+version 0.2.1 on: a phone with 0.2.0 is updated by hand once. A phone that installed the app from Google
+Play (0.3.2 and later) shows no notice: upload the release's `.aab` to the Play Console and Google Play
+updates it.
 
 ## Files
 
