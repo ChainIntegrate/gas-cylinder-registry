@@ -91,5 +91,11 @@ without ticking "the access details give full access", so it waited for the demo
    (no fingerprint needed). Try Stock count, Delivery / collection, Check a cylinder (e.g. AR-300).
    Code: GCRDEMO1:…"*; tick the box.
 
+**Status (2026-12-22).** Store listing, declarations and access details (the demonstration code, app
+0.3.3) done; the review passed and the **closed test (Alpha)** is open. Testers join from
+`https://play.google.com/apps/testing/it.chainintegrate.gascylinders` with a Google account on the
+closed test's list ("Become a tester", then "Download it on Google Play"); internal testing stays
+available, its list separate.
+
 **Closed testing before production.** A new personal developer account needs a closed test with at least
 12 testers for 14 days in a row before production (check in the Console for this app).
