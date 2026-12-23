@@ -410,6 +410,14 @@ Universal Profile.
 
 ## 10. Open points
 
+- **Update button for Google Play installs** (next release, asked 2026-12-23): Google Play does not
+  update the app at once on every phone (auto-update depends on the phone's settings, Wi-Fi, charging),
+  and from 0.3.2 an app installed from Google Play shows no update notice. To add: when the relayer
+  announces a newer version, the notice shows **Aggiorna** opening GasTrace's page in the Play Store
+  (`market://details?id=it.chainintegrate.gascylinders`, else the https link); phones with the APK keep
+  the download link. Possibly Google Play's in-app update API instead of the link.
+- **Barcode format** of the real labels: the normalization rules may need adjusting (§4.1).
+- **Refill plant documents**: what accompanies a cylinder sent to and back from refilling.
 - **Registering from a computer** (an office entering a stock count): the register allows it (any
   operator), the admin page does not do it.
 - **The collection on Universal Everything**: name, description, image and creators (LSP4 metadata,
