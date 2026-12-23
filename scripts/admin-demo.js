@@ -405,6 +405,33 @@ async function main() {
   await click("Mostra");
   await see("0 bombole alle");
 
+  // Deposits (0.3.6): Officina Demo on the monthly plan at 3 euro; the month's deposits, marked as
+  // invoiced with an invoice number, then the mark undone.
+  await click("Clienti");
+  await click("O");
+  await page.locator(".item", { hasText: "Officina Demo" }).getByRole("button", { name: "Modifica", exact: true }).click();
+  await page.locator("fieldset.deposit select").selectOption("monthly");
+  await page.getByLabel("Prezzo (€, IVA esclusa)").fill("3");
+  await click("Salva");
+  await done();
+  await click("O"); // closed again: the page keeps the letter open
+  await click("Depositi");
+  await see("1 cliente da fatturare");
+  const depSummary = await page.locator(".deposits").innerText();
+  await page.getByPlaceholder("N. fattura").fill("F 2026/1");
+  await page.getByLabel("Seleziona Officina Demo").check();
+  await shot("deposits");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: /^Segna come fatturato fino al / }).click();
+  await see("1 cliente segnato come fatturati");
+  const afterMark = (await O.listCounterparties(await O.context({ provider, registry: r.address, fromBlock: r.block }), byPassword.keys)).find((c) => c.name === "Officina Demo");
+  await page.getByLabel("Solo i clienti con qualcosa da fatturare").uncheck();
+  const markedRow = await page.locator(".dep-table tr", { hasText: "Officina Demo" }).first().innerText();
+  page.once("dialog", (d) => d.accept());
+  await page.locator(".dep-table tr", { hasText: "Officina Demo" }).getByRole("button", { name: "Annulla ultima" }).click();
+  await done();
+  const afterUndo = (await O.listCounterparties(await O.context({ provider, registry: r.address, fromBlock: r.block }), byPassword.keys)).find((c) => c.name === "Officina Demo");
+
   // The password: changed from the page; the old one no longer opens the data.
   await click("Impostazioni");
   await page.getByLabel("Nuova password dei dati").fill("una nuova frase per il registro");
@@ -514,6 +541,7 @@ async function main() {
     ["history shows stock count then collection", /Giacenza[\s\S]*Ritiro/.test(historyText)],
     ["the owner corrects a cylinder: owner and test, the reason in its history (A06)", correctedOk],
     ["the customers by letter: the letters first, a letter opens its customers (0.3.4)", lettersOnly && letterOpened],
+    ["deposits: the customer's plan, the month's amount, marked as invoiced with its number, undone (0.3.6)", /Mensile · 3,00/.test(depSummary) && /€/.test(depSummary) && afterMark.deposit.plan === "monthly" && afterMark.billing && afterMark.billing.number === "F 2026/1" && /fatturato fino al .*F 2026\/1/.test(markedRow) && afterUndo.billing === undefined],
     ["the stock at a customer on a date: shown and downloaded; none before the documents (0.3.5)", /4 bombole alle/.test(stockToday) && /^gastrace-giacenze-officina-demo-\d{4}-\d\d-\d\d\.csv$/.test(stockFile.name) && stockFile.rows.length === 5 && stockFile.rows.slice(1).every((r) => r.startsWith("Officina Demo;"))],
     ["the owner: ours, a refill plant (then which one) or other (0.3.5)", JSON.stringify(ownerKinds) === JSON.stringify(["Nostra", "Di un centro di ricarica", "Altro (cliente)"]) && JSON.stringify(plantsShown) === JSON.stringify(["—", "Centro Ricarica Nord"])],
     ["the periodic test filter shows the expired cylinder only", expiredRows.length === 1 && /AR-300/.test(expiredRows[0])],

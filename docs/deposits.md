@@ -1,4 +1,4 @@
-# Cylinder deposits (design, to confirm)
+# Cylinder deposits (0.3.6)
 
 What it replaces: the spreadsheet where the office writes, for each delivered cylinder, its gas, serial
 and delivery date, and how far its deposit has been invoiced. GasTrace already holds the cylinders, the
@@ -34,12 +34,18 @@ apps still read it (as "other gas").
 
 ## Where it is kept
 
-- The plan, its price and the contract's date: in the customer's entry (encrypted, like its name and
-  e-mails), edited from the admin page.
-- How far each period was invoiced, with the invoice's number: encrypted entries of the register, per
-  customer and year, written by the owner from the admin page ("Mark as invoiced", one confirmation for
-  many periods). Commercial data, not special categories; kept permanently like the documents (an
-  accounting record is kept ten years anyway): to check with the privacy adviser.
+- The plan, its prices and the contract's date: in the customer's entry (`deposit`, encrypted like its
+  name and e-mails; `shared/schema.js` validateDeposit), edited from the admin page.
+- How far it was invoiced: also in the customer's entry (`billing`: `{ to, number?, at, history }`): every
+  period starting on or before `to` is invoiced; `history` keeps the 12 earlier marks, so a mark can be
+  undone. In the customer's entry, not in an entry of its own, because ChainIntegrate Account's extension
+  confirms only the register's known entries (an entry of a new kind would need its update). "Mark as
+  invoiced" writes up to 30 customers with one confirmation (`updateCounterparties`). Commercial data,
+  not special categories; kept permanently like the documents (an accounting record is kept ten years
+  anyway): to check with the privacy adviser.
+- The periods are worked out in the page, from the drivers' documents (`admin/src/deposits.js`): each
+  cylinder's stays at customers (a delivery opens one, a collection, a refill or a stock count elsewhere
+  closes it; a stock count at a customer opens one for a cylinder delivered before GasTrace, flagged).
 
 ## The admin page
 
@@ -47,11 +53,12 @@ A **Deposits** tab: for a chosen period (a month, by default the current one), e
 periods (cylinder, gas, period, amount, invoiced or not), the totals, the CSV to invoice from the
 management software, and "Mark as invoiced" (with the invoice's number) on the chosen rows.
 
-## Still to settle
+## Still open
 
 - The current spreadsheet's columns, to import today's situation (the cylinders already at the customers
   with their original delivery date and how far they were invoiced): without it the periods start from the
   first GasTrace document.
-- A customer's price is the same whatever the gas; a Pack 16 has the customer's own Pack 16 price.
-- To confirm: in the packs-of-3 plan, Pack 16s make their own packs (at the Pack 16 price), not mixed
-  with single cylinders; in the unlimited contract, Pack 16s are covered too.
+- A customer's price is the same whatever the gas; a Pack 16 has the customer's own Pack 16 price and is
+  always a single deposit (per month with the monthly plan, per year with the others; covered by the
+  unlimited contract).
+- A document recorded late (a phone offline) with a date before a customer's mark counts as invoiced.

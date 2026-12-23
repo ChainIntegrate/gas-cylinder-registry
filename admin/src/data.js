@@ -160,7 +160,8 @@ function overview(list, now = Math.floor(Date.now() / 1000)) {
   const c = { total: 0, depot: 0, customer: 0, refill: 0, full: 0, empty: 0, defective: 0, retired: 0, byGas: {}, testExpired: 0, testSoon: 0, testUnknown: 0 };
   for (const x of list) {
     c.total++;
-    c.byGas[x.info.gas] = (c.byGas[x.info.gas] || 0) + 1;
+    const g = S.gasKey(x.info);
+    c.byGas[g] = (c.byGas[g] || 0) + 1;
     if (!x.state) continue;
     if (x.state.lifecycle !== "retired") {
       const ts = S.testStatus(x.state.test, now);

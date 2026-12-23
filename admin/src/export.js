@@ -5,7 +5,7 @@
 // ";" in Italian, as Excel expects with Italian settings, "," in English. UTF-8 with a byte order mark,
 // so Excel shows accented letters right.
 
-const { OTHER_OWNER } = require("../../shared/schema");
+const { OTHER_OWNER, gasKey } = require("../../shared/schema");
 
 const ZERO32 = "0x" + "0".repeat(64);
 
@@ -60,7 +60,7 @@ function exportFiles(data, tx, lang, day) {
       [tx.serial, tx.gas, e.capacity, tx.ownedBy, tx.where, tx.condition, tx.testLast, tx.testDue, tx.lastMovement, e.lastMovementDate, tx.registeredOn],
       data.cyls.map((c) => [
         c.info.serial,
-        tx.gases[c.info.gas],
+        tx.gases[gasKey(c.info)],
         c.info.capacityL || "",
         c.info.owner === "supplier" ? tx.supplier : c.info.owner === OTHER_OWNER ? tx.otherOwner : cpName(c.info.owner),
         where(c.state),
@@ -84,7 +84,7 @@ function exportFiles(data, tx, lang, day) {
             docNumber(d.document),
             d.document.kind === "correction" ? d.document.reason : d.document.counterpartyName || cpName(d.document.counterparty),
             l.serial,
-            tx.gases[l.gas],
+            tx.gases[gasKey(l)],
             tx.movements[l.movement],
             tx.conditions[l.condition],
             l.anomaly || "",
@@ -155,7 +155,7 @@ function stockAt(data, cpId, until) {
       // Counted where it already was: still there since it arrived.
       const prev = at.get(l.tokenId);
       const same = prev && prev.place.type === place.type && prev.place.id === place.id;
-      at.set(l.tokenId, { place, condition: l.condition, since: same ? prev.since : doc.date, document: same ? prev.document : doc, serial: l.serial, gas: l.gas });
+      at.set(l.tokenId, { place, condition: l.condition, since: same ? prev.since : doc.date, document: same ? prev.document : doc, serial: l.serial, gas: gasKey(l) });
     }
   }
   const rows = [];

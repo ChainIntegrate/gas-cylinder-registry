@@ -38,6 +38,7 @@
             <li><a href="#phones">Drivers' phones</a></li>
             <li><a href="#browsing">Cylinders and documents</a></li>
             <li><a href="#periodic-test">Periodic test</a></li>
+            <li><a href="#deposits">Cylinder deposits</a></li>
             <li><a href="#stock-on-date">Stock at a customer on a date</a></li>
             <li><a href="#correct">Correcting a cylinder</a></li>
             <li><a href="#download">Downloading the data</a></li>
@@ -210,6 +211,21 @@
       </div>
     </section>
 
+    <section class="panel" id="deposits">
+      <h3>Cylinder deposits</h3>
+      <p>For each customer, set in <strong>Customers → Edit</strong> the <strong>deposit plan</strong> and its price (without VAT):</p>
+      <ul>
+        <li><strong>Monthly</strong>: each calendar month the cylinder was at the customer, even for a day (delivered 20 March, collected 10 April: March and April);</li>
+        <li><strong>Yearly from delivery</strong>: each delivery of a cylinder opens a whole year, even if it comes back earlier;</li>
+        <li><strong>Packs of 3</strong>: a pack is three serials and lasts a year from the first one's delivery; a new cylinder goes to a new pack when the running one is full; at its end the pack renews if one of its cylinders is still at the customer;</li>
+        <li><strong>Unlimited contract</strong>: a fee a year from the contract's date, whatever the number of cylinders;</li>
+        <li><strong>Exempt</strong>.</li>
+      </ul>
+      <p>A <strong>Pack 16</strong> has its own price and is always a single deposit: per month with the monthly plan, per year with the others; the unlimited contract covers it.</p>
+      <p>The <strong>Deposits</strong> section shows, for the chosen month, what to invoice to each customer (earlier months not yet invoiced included), with the amount and the <strong>Details</strong> of each period. <strong>Download the list to invoice</strong> makes the file for the management software. Once the invoices are issued, type their number, tick the customers and press <strong>Mark as invoiced up to…</strong>: confirm in ChainIntegrate Account, once per 30 customers. <strong>Undo last</strong> brings the previous date back.</p>
+      <p>The count starts from the drivers' documents: a cylinder found by a stock count, delivered before GasTrace, counts from the stock count's day.</p>
+    </section>
+
     <section class="panel" id="stock-on-date">
       <h3>Stock at a customer on a date</h3>
       <p>In <strong>Download data</strong>, the first item shows the cylinders that were at a customer at the end of a day of your choice: choose the customer (or <strong>All customers</strong>) and the date, then <strong>Show</strong>. For each cylinder: gas, owner, condition and since when it is at the customer. <strong>Download</strong> saves it as a file to open with Excel.</p>
@@ -305,7 +321,7 @@
       <h3>A new cylinder</h3>
       <p>When you scan a cylinder never recorded before (in a delivery, a stock count or a refill), the app asks:</p>
       <ul>
-        <li><strong>Gas</strong>, and the <strong>litres</strong> if you like;</li>
+        <li><strong>Gas</strong>, and the <strong>litres</strong> if you like; for a bundle of 16 cylinders choose <strong>Pack 16</strong>;</li>
         <li><strong>Who owns it</strong>: <strong>Ours</strong> (proposed), <strong>The refill plant's</strong> (one for each plant, with its name) or <strong>Other (a customer)</strong>: a customer's, without saying which;</li>
         <li><strong>Periodic test</strong>: choose <strong>Last test</strong> or <strong>Expiry</strong>, depending on what is stamped on the cylinder, and type month and year; the app works out the other date. If the stamp cannot be read tap <strong>Unreadable</strong>: the owner finds it under "Test to complete".</li>
       </ul>

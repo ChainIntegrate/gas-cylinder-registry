@@ -611,7 +611,7 @@ async function addCylinder(code) {
   d.lines.unshift({
     ...cyl,
     ...p,
-    gas: cyl.info ? cyl.info.gas : "",
+    gas: cyl.info ? S.gasKey(cyl.info) : "",
     capacityL: cyl.info && cyl.info.capacityL,
     // A new cylinder: who owns it (ours by default) and its periodic test, as stamped.
     owner: "supplier",
@@ -788,7 +788,7 @@ function lineCard(l, i) {
   const tx = t();
   const d = app.doc;
   const moves = L.MOVES_BY_KIND[d.kind];
-  const gasOptions = [["", "—"], ...S.GASES.map((g) => [g, tx.gases[g]])];
+  const gasOptions = [["", "—"], ...S.GAS_KEYS.map((g) => [g, tx.gases[g]])];
   return h(
     "div",
     { class: "line" + (l.anomaly ? " anomaly" : "") },
@@ -1029,7 +1029,7 @@ function viewCheck() {
           h("strong", {}, c.serial),
           c.known
             ? [
-                h("p", {}, `${tx.gas}: ${tx.gases[c.info.gas]}${c.info.capacityL ? ` · ${c.info.capacityL} l` : ""}`),
+                h("p", {}, `${tx.gas}: ${tx.gases[S.gasKey(c.info)]}${c.info.capacityL ? ` · ${c.info.capacityL} l` : ""}`),
                 h("p", {}, `${tx.ownerLabel}: ${ownerWords(c.info.owner)}`),
                 c.state ? h("p", {}, `${locationText(c.state)} · ${tx.conditions[c.state.condition]}`) : null,
                 c.state ? h("p", {}, testText(c.state.test)) : null,

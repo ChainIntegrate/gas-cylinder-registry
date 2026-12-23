@@ -360,7 +360,9 @@ async function correctCylinder(ctx, keys, tokenId, changes, reason) {
   if (rawInfo === "0x") throw new Error("this cylinder has no information to correct");
   const info = S.validateInfo(await S.decryptValue(keys, tokenId, "info", rawInfo));
   const state = rawState === "0x" ? null : S.validateState(await S.decryptValue(keys, tokenId, "state", rawState));
-  const next = S.validateInfo({ ...info, ...pick(changes, ["gas", "capacityL", "owner", "testYears"]), v: 1 });
+  const merged = { ...info, ...pick(changes, ["gas", "pack", "capacityL", "owner", "testYears"]), v: 1 };
+  if (changes.pack === null) delete merged.pack; // no longer a Pack 16
+  const next = S.validateInfo(merged);
   if (changes.capacityL === null) delete next.capacityL;
   const updates = [];
   if (JSON.stringify(next) !== JSON.stringify(info)) {
@@ -448,6 +450,27 @@ async function addCounterparties(ctx, keys, list) {
   }
   await setData(ctx, dataKeys, values);
   return ids;
+}
+
+/**
+ * Changes several counterparties with one owner signature (the deposits' invoicing marks, 0.3.6):
+ * [{ cpId, fields, seen? }], at most IMPORT_BATCH. A field set to undefined is removed. With `seen` (the
+ * raw value the page showed), refused with code "CHANGED" when another computer changed it meanwhile.
+ */
+async function updateCounterparties(ctx, keys, changes) {
+  if (!changes.length || changes.length > IMPORT_BATCH) throw new Error(`1 to ${IMPORT_BATCH} counterparties at a time`);
+  const dataKeys = [];
+  const values = [];
+  for (const ch of changes) {
+    const key = S.counterpartyDataKey(ch.cpId);
+    const raw = await ctx.registry.getData(key);
+    if (raw === "0x") throw new Error(`no counterparty ${ch.cpId}`);
+    if (ch.seen !== undefined && raw !== ch.seen) throw Object.assign(new Error("another computer changed this meanwhile"), { code: "CHANGED" });
+    const current = S.validateCounterparty(await S.decryptValue(keys, ch.cpId, "counterparty", raw));
+    dataKeys.push(key);
+    values.push(await S.encryptValue(keys, ch.cpId, "counterparty", S.validateCounterparty({ ...current, ...ch.fields, v: 1 })));
+  }
+  return setData(ctx, dataKeys, values);
 }
 
 /**
@@ -605,6 +628,7 @@ module.exports = {
   setOperator,
   addCounterparty,
   addCounterparties,
+  updateCounterparties,
   IMPORT_BATCH,
   updateCounterparty,
   removeCounterparty,

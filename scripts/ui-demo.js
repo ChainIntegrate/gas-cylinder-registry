@@ -375,6 +375,12 @@ async function main() {
   await page.getByPlaceholder("Scrivi il codice").fill("AR-300");
   await click("Aggiungi");
   await see("Risulta presso Officina Demo");
+  // A Pack 16 found at the depot (0.3.6): a new piece, its "gas" Pack 16.
+  await page.getByPlaceholder("Scrivi il codice").fill("P16-001");
+  await click("Aggiungi");
+  await see("P16-001");
+  await page.locator(".line").first().locator("select").first().selectOption({ label: "Pack 16" });
+  await page.locator(".line").first().locator("select").nth(2).selectOption({ label: "Non leggibile" });
   await page.getByLabel("Confermo le segnalazioni").check();
   await shot("depot-stock-count");
   await click("Invia");
@@ -383,6 +389,7 @@ async function main() {
   const ar300 = (await readBack.readCylinder("AR-300")).state;
   const demoSigned = ar300.movement === "stock_count";
   const depotCounted = ar300.location.type === "depot";
+  const p16 = (await readBack.readCylinder("P16-001")).info;
   await page.reload(); // a demonstration phone opens without the fingerprint
   await see("Telefono dimostrativo");
   const demoNoNative = createCalls === callsBefore;
@@ -401,6 +408,7 @@ async function main() {
     ["the app reads through the relayer's proxy only", relayerRpcUsed],
     ["a demonstration code: only for the demonstration register, its phone authorized, ready at once", demoSigned && demoNoNative],
     ["a stock count at the depot: the cylinder left at the depot, its warning confirmed", depotCounted],
+    ["a Pack 16 recorded as such: the gas other with pack 16, read back as Pack 16 (0.3.6)", p16 && p16.gas === "other" && p16.pack === 16 && S.gasKey(p16) === "pack16"],
     ["the customers' search: by code, the depot always offered (0.3.4)", JSON.stringify(shownAfterSearch) === JSON.stringify(["Deposito", "Cliente Importato 5 · D-105"]) && noMatchShown],
     ["one e-mail per document (steps 3, 3b and the two refill notes)", mailsBeforeDemo === 4 && /2026\/119/.test(mails[1].subject) && /R-2/.test(mails[3].subject)],
     ["a cylinder back tested: the new test in its state", testedState && testedState.test && testedState.test.last === "2026-11"],

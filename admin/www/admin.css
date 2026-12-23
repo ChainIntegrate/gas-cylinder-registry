@@ -179,3 +179,12 @@ button.letter.on { background: var(--accent); color: #fff; border-color: var(--a
 .stock-at label { margin: 0; flex: 1 1 220px; }
 .row.wrap { flex-wrap: wrap; align-items: flex-end; }
 .stock-at table { font-size: 13px; }
+
+/* Deposits (0.3.6). */
+fieldset.deposit { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin: 12px 0; }
+fieldset.deposit legend { color: var(--accent); font-weight: 700; font-size: 13px; padding: 0 4px; }
+.dep-table td { vertical-align: top; }
+.dep-table input.number { width: 110px; }
+.dep-table tr.detail td { background: var(--field); }
+label.check { display: flex; gap: 6px; align-items: center; }
+.deposits label.check { align-self: center; white-space: nowrap; margin: 18px 0 0; }

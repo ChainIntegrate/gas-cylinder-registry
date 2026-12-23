@@ -9,6 +9,8 @@
 
 const { keccak256, toUtf8Bytes, getAddress, getBytes } = require("ethers");
 const { GASES, MOVEMENTS, CONDITIONS, DOCUMENT_KINDS } = require("./schema");
+// In the e-mail a Pack 16 is named as such (0.3.6); in the register it is the gas "other" with pack 16.
+const MAIL_GASES = [...GASES, "pack16"];
 
 const LIMITS = { maxRecipients: 8, maxLines: 1000, maxName: 120, maxNumber: 40, maxText: 20000 };
 const EMAIL = /^[^\s@<>,;"()\\]+@[^\s@<>,;"()\\]+\.[^\s@<>,;"()\\]+$/;
@@ -29,7 +31,7 @@ const T = {
     footer: "Messaggio automatico: non rispondere a questo indirizzo.",
     movements: { delivery: "Consegna", collection: "Ritiro", to_refill: "Invio a ricarica", from_refill: "Rientro da ricarica", stock_count: "Giacenza", register: "Registrazione", defect: "Difettosa", retire: "Dismessa" },
     conditions: { full: "Piena", empty: "Vuota", defective: "Difettosa" },
-    gases: { argon: "Argon", acetylene: "Acetilene", oxygen: "Ossigeno", nitrogen: "Azoto", co2: "CO₂", argon_co2: "Argon/CO₂", helium: "Elio", other: "Altro" },
+    gases: { argon: "Argon", acetylene: "Acetilene", oxygen: "Ossigeno", nitrogen: "Azoto", co2: "CO₂", argon_co2: "Argon/CO₂", helium: "Elio", other: "Altro", pack16: "Pack 16" },
     anomalies: {
       at_other: (n) => `Risulta presso ${n}`,
       at_customer: (n) => `Risulta già consegnata a ${n}`,
@@ -53,7 +55,7 @@ const T = {
     footer: "Automatic message: do not reply to this address.",
     movements: { delivery: "Delivery", collection: "Collection", to_refill: "Sent to refill", from_refill: "Back from refill", stock_count: "Stock count", register: "Registration", defect: "Defective", retire: "Retired" },
     conditions: { full: "Full", empty: "Empty", defective: "Defective" },
-    gases: { argon: "Argon", acetylene: "Acetylene", oxygen: "Oxygen", nitrogen: "Nitrogen", co2: "CO₂", argon_co2: "Argon/CO₂", helium: "Helium", other: "Other" },
+    gases: { argon: "Argon", acetylene: "Acetylene", oxygen: "Oxygen", nitrogen: "Nitrogen", co2: "CO₂", argon_co2: "Argon/CO₂", helium: "Helium", other: "Other", pack16: "Pack 16" },
     anomalies: {
       at_other: (n) => `Recorded at ${n}`,
       at_customer: (n) => `Already delivered to ${n}`,
@@ -116,7 +118,7 @@ function validateMail(m) {
     lines: m.lines.map((l, i) => {
       const line = {
         serial: plain(`lines[${i}].serial`, l && l.serial, 40),
-        gas: one(`lines[${i}].gas`, l.gas, GASES),
+        gas: one(`lines[${i}].gas`, l.gas, MAIL_GASES),
         movement: one(`lines[${i}].movement`, l.movement, MOVEMENTS),
         condition: one(`lines[${i}].condition`, l.condition, CONDITIONS),
       };

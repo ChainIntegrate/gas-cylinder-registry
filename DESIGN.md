@@ -104,8 +104,9 @@ periodic test expired.
 Stored in the register's own ERC725Y data, one entry each, encrypted (except the key epoch):
 
 - a counterparty: key LSP2 Mapping `bytes10(keccak256("GCRCounterparty")) + 0x0000 + id` (a random
-  20-byte id); value `{ type: customer | refill, name, code?, emails[], archived? }`, the heading the
-  driver needs, the management software's customer code (0.3.4, kept by an import: the data download and
+  20-byte id); value `{ type: customer | refill, name, code?, emails[], deposit?, billing?, archived? }`
+  (`deposit` and `billing`: the customer's deposit plan and how far it was invoiced, 0.3.6,
+  [docs/deposits.md](docs/deposits.md)), the heading the driver needs, the management software's customer code (0.3.4, kept by an import: the data download and
   the drivers' search use it) and the addresses that receive its documents' e-mails. Removing one archives it (the app no
   longer offers it), never erases it; each document also keeps the name it was made with (review A21).
 - the settings: key `keccak256("GCRSettings")`; value `{ company, emails[], testYears? }`: the name

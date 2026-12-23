@@ -38,6 +38,7 @@
             <li><a href="#telefoni">Telefoni degli autisti</a></li>
             <li><a href="#consultare">Bombole e documenti</a></li>
             <li><a href="#collaudo">Collaudo</a></li>
+            <li><a href="#depositi">Depositi delle bombole</a></li>
             <li><a href="#giacenze-data">Giacenze presso un cliente a una data</a></li>
             <li><a href="#correggere">Correggere una bombola</a></li>
             <li><a href="#scaricare">Scaricare i dati</a></li>
@@ -210,6 +211,21 @@
       </div>
     </section>
 
+    <section class="panel" id="depositi">
+      <h3>Depositi delle bombole</h3>
+      <p>Per ogni cliente si imposta in <strong>Clienti → Modifica</strong> la <strong>formula del deposito</strong> e il suo prezzo (IVA esclusa):</p>
+      <ul>
+        <li><strong>Mensile</strong>: ogni mese di calendario in cui la bombola è stata dal cliente, anche per un solo giorno (consegnata il 20 marzo e ritirata il 10 aprile: marzo e aprile);</li>
+        <li><strong>Annuale dalla consegna</strong>: ogni consegna di una bombola apre un anno intero, anche se torna prima;</li>
+        <li><strong>Pacchetti da 3</strong>: ogni pacchetto è di tre matricole e dura un anno dalla consegna della prima; una bombola nuova va sempre in un pacchetto nuovo quando quello in corso è pieno; alla scadenza il pacchetto si rinnova se una delle sue bombole è ancora dal cliente;</li>
+        <li><strong>Contratto illimitato</strong>: una quota l'anno dalla data del contratto, qualunque sia il numero di bombole;</li>
+        <li><strong>Esente</strong>.</li>
+      </ul>
+      <p>Il <strong>Pack 16</strong> ha un suo prezzo ed è sempre un deposito singolo: al mese con la formula mensile, all'anno con le altre; il contratto illimitato lo copre.</p>
+      <p>La sezione <strong>Depositi</strong> mostra, per il mese scelto, cosa c'è da fatturare a ogni cliente (anche i mesi precedenti non ancora fatturati), con l'importo e il <strong>Dettaglio</strong> di ogni voce. <strong>Scarica l'elenco da fatturare</strong> crea il file per il gestionale. Dopo aver emesso le fatture, scrivi il numero, spunta i clienti e premi <strong>Segna come fatturato fino al…</strong>: si conferma in ChainIntegrate Account, una volta ogni 30 clienti. <strong>Annulla ultima</strong> rimette la data precedente.</p>
+      <p>Il conto parte dai documenti degli autisti: una bombola trovata con una giacenza, consegnata prima di GasTrace, conta dal giorno della giacenza.</p>
+    </section>
+
     <section class="panel" id="giacenze-data">
       <h3>Giacenze presso un cliente a una data</h3>
       <p>In <strong>Scarica dati</strong>, la prima voce mostra le bombole che erano presso un cliente alla fine di un giorno a scelta: scegli il cliente (o <strong>Tutti i clienti</strong>) e la data, poi <strong>Mostra</strong>. Per ogni bombola: gas, proprietà, condizione e da quando è presso il cliente. <strong>Scarica</strong> la salva in un file da aprire con Excel.</p>
@@ -306,7 +322,7 @@
       <h3>Una bombola nuova</h3>
       <p>Quando inquadri una bombola mai registrata (in una consegna, in una giacenza o in una ricarica), l'app chiede:</p>
       <ul>
-        <li><strong>Gas</strong>, e se vuoi i <strong>litri</strong>;</li>
+        <li><strong>Gas</strong>, e se vuoi i <strong>litri</strong>; per un pacco di 16 bombole scegli <strong>Pack 16</strong>;</li>
         <li><strong>Di chi è</strong>: <strong>Nostra</strong> (proposto), <strong>Del centro di ricarica</strong> (uno per ogni centro, con il suo nome) oppure <strong>Altro (cliente)</strong>: di un cliente, senza indicare quale;</li>
         <li><strong>Collaudo</strong>: scegli <strong>Ultimo collaudo</strong> o <strong>Scadenza</strong>, secondo cosa è punzonato sulla bombola, e scrivi mese e anno; l'altra data la calcola l'app. Se la punzonatura non si legge tocca <strong>Non leggibile</strong>: il titolare la ritrova in "Collaudo da completare".</li>
       </ul>

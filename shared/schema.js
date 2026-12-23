@@ -21,6 +21,16 @@ const OTHER_OWNER = "0x0000000000000000000000000000000000000001";
 const HEX32 = /^0x[0-9a-fA-F]{64}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const DAY = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+// The cylinders' deposit (0.3.6, docs/deposits.md): a customer's plan and prices, and how far it was invoiced.
+const DEPOSIT_PLANS = ["monthly", "yearly", "packs3", "unlimited", "exempt"];
+const MAX_BILLING_HISTORY = 12;
+// What the app and the page offer as a cylinder's gas: the gases, and "pack16" (a Pack 16, stored as the
+// gas "other" with pack 16). gasKey: the choice a cylinder's information stands for.
+const GAS_KEYS = [...GASES, "pack16"];
+const gasKey = (info) => (info && info.pack === 16 ? "pack16" : info ? info.gas : undefined);
+/** A gas choice as stored: { gas, pack? }. */
+const gasFields = (key) => (key === "pack16" ? { gas: "other", pack: 16 } : { gas: key });
 
 function fail(what, why) {
   throw new Error(`invalid ${what}: ${why}`);
@@ -141,6 +151,9 @@ function validateInfo(x) {
     gas: oneOf("info.gas", x.gas, GASES),
     capacityL,
     owner: x.owner === "supplier" ? "supplier" : hex("info.owner", x.owner, HEX20),
+    // A Pack 16 (a bundle of 16 cylinders, one piece): the gas "other" with pack 16 (0.3.6), so that
+    // earlier readers still read it, as "other gas".
+    pack: x.pack === 16 ? 16 : undefined,
     testYears: years("info.testYears", x.testYears),
     registeredAt: time("info.registeredAt", x.registeredAt),
   });
@@ -186,14 +199,60 @@ function validateCounterparty(x) {
   // `code`: the customer's code in the supplier's management software (optional, from 0.3.4: an import
   // keeps it, so that the page's data download matches the management software and drivers search by it).
   const code = text("counterparty.code", x.code, 20, true);
+  const deposit = validateDeposit(x.deposit);
+  const billing = validateBilling(x.billing);
   return {
     v: 1,
     type: oneOf("counterparty.type", x.type, COUNTERPARTY_TYPES),
     name: text("counterparty.name", x.name, 120),
     ...(code ? { code } : {}),
     emails,
+    ...(deposit ? { deposit } : {}),
+    ...(billing ? { billing } : {}),
     ...(x.archived === true ? { archived: true } : {}),
   };
+}
+
+const day = (what, v) => {
+  if (typeof v !== "string" || !DAY.test(v) || new Date(v + "T00:00:00Z").toISOString().slice(0, 10) !== v) fail(what, "not a date YYYY-MM-DD");
+  return v;
+};
+const money = (what, v) => {
+  if (v === undefined || v === null || v === "") return undefined;
+  const n = Math.round(Number(v) * 100) / 100;
+  if (!Number.isFinite(n) || n < 0 || n > 1000000) fail(what, "not an amount");
+  return n;
+};
+
+/**
+ * A customer's deposit plan: { plan, price?, pack16Price?, since? } (0.3.6). `price`: per cylinder per
+ * month (monthly), per cylinder per year (yearly), per pack per year (packs3) or per year (unlimited), in
+ * euro without VAT; `pack16Price`: the same for a Pack 16; `since`: the contract's date (unlimited).
+ */
+function validateDeposit(x) {
+  if (x === undefined || x === null) return undefined;
+  if (typeof x !== "object") fail("deposit", "not an object");
+  const plan = oneOf("deposit.plan", x.plan, DEPOSIT_PLANS);
+  if (plan === "exempt") return { plan };
+  return prune({
+    plan,
+    price: money("deposit.price", x.price),
+    pack16Price: money("deposit.pack16Price", x.pack16Price),
+    since: plan === "unlimited" ? day("deposit.since", x.since) : undefined,
+  });
+}
+
+/**
+ * How far a customer's deposit was invoiced: { to, number?, at, history: [{ to, number?, at }] }: every
+ * period starting on or before `to` is invoiced (an invoice issued, not paid); `history` keeps the earlier
+ * marks, newest first, at most MAX_BILLING_HISTORY, so that a mark can be undone.
+ */
+function validateBilling(x) {
+  if (x === undefined || x === null) return undefined;
+  if (typeof x !== "object") fail("billing", "not an object");
+  const mark = (m, what) => prune({ to: day(`${what}.to`, m.to), number: text(`${what}.number`, m.number, 40, true), at: time(`${what}.at`, m.at) });
+  const history = Array.isArray(x.history) ? x.history.slice(0, MAX_BILLING_HISTORY).map((m, i) => mark(m, `billing.history[${i}]`)) : [];
+  return { ...mark(x, "billing"), history };
 }
 
 /**
@@ -217,6 +276,7 @@ function validateDocument(x) {
       tokenId: hex(`document.lines[${i}].tokenId`, l.tokenId, HEX32),
       serial: text(`document.lines[${i}].serial`, l.serial, 40),
       gas: oneOf(`document.lines[${i}].gas`, l.gas, GASES),
+      pack: l.pack === 16 ? 16 : undefined,
       movement: oneOf(`document.lines[${i}].movement`, l.movement, MOVEMENTS),
       condition: oneOf(`document.lines[${i}].condition`, l.condition, CONDITIONS),
       anomaly: text(`document.lines[${i}].anomaly`, l.anomaly, 200, true),
@@ -295,6 +355,13 @@ const isDemoCode = (code) => /^GCRDEMO1:/.test(String(code).trim());
 
 module.exports = {
   OTHER_OWNER,
+  DEPOSIT_PLANS,
+  MAX_BILLING_HISTORY,
+  GAS_KEYS,
+  gasKey,
+  gasFields,
+  validateDeposit,
+  validateBilling,
   GASES,
   LOCATIONS,
   CONDITIONS,

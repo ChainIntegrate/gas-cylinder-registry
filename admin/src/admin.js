@@ -12,6 +12,7 @@ const D = require("./data");
 const E = require("./export");
 const R = require("./remember");
 const I = require("./import");
+const Dp = require("./deposits");
 const { T } = require("./i18n");
 const CONFIG = require("../admin-config.json");
 
@@ -719,7 +720,7 @@ function viewCylinders() {
       h("div", { class: "row between" }, h("h2", {}, tx.historyTitle(c.info.serial)), h("div", { class: "row" },
         st.correcting ? null : btn(tx.correct, () => { st.correcting = { mode: "due", month: c.state && c.state.test && c.state.test.due ? c.state.test.due : "" }; render(); }, "ghost small"),
         btn("←", () => { st.history = null; st.correcting = null; render(); }, "ghost small"))),
-      h("p", {}, `${tx.gas}: ${tx.gases[c.info.gas]}${c.info.capacityL ? ` · ${tx.capacity} ${c.info.capacityL} l` : ""} · ${tx.registeredOn} ${fmtDate(c.info.registeredAt)} · ${tx.ownedBy} ${ownerText(c.info.owner)}`),
+      h("p", {}, `${tx.gas}: ${tx.gases[S.gasKey(c.info)]}${c.info.capacityL ? ` · ${tx.capacity} ${c.info.capacityL} l` : ""} · ${tx.registeredOn} ${fmtDate(c.info.registeredAt)} · ${tx.ownedBy} ${ownerText(c.info.owner)}`),
       h("p", {}, `${tx.testLabel}: ${
         c.state && c.state.test && !c.state.test.unreadable
           ? `${c.state.test.last ? `${tx.testLast} ${monthText(c.state.test.last)} · ` : ""}${tx.testDue} ${monthText(c.state.test.due)}`
@@ -748,7 +749,7 @@ function viewCylinders() {
   const q = st.search.trim().toLowerCase();
   const now = nowSec();
   const byFilter = (c) => st.filter === "all" || (c.state && c.state.lifecycle !== "retired" && S.testStatus(c.state.test, now) === st.filter);
-  const list = st.data.cyls.filter((c) => byFilter(c) && (!q || [c.info.serial, tx.gases[c.info.gas], locationText(c.state), ownerText(c.info.owner)].join(" ").toLowerCase().includes(q)));
+  const list = st.data.cyls.filter((c) => byFilter(c) && (!q || [c.info.serial, tx.gases[S.gasKey(c.info)], locationText(c.state), ownerText(c.info.owner)].join(" ").toLowerCase().includes(q)));
   const filter = h("select", { class: "filter", onchange: (e) => { st.filter = e.target.value; render(); } },
     [["all", tx.filterAll], ["expired", tx.filterExpired], ["soon", tx.filterSoon], ["unknown", tx.filterUnknown]].map(([v, n]) => h("option", { value: v, selected: v === st.filter }, n)));
   const search = h("input", { type: "search", placeholder: tx.search, value: st.search, oninput: (e) => {
@@ -775,7 +776,7 @@ function viewCylinders() {
                 "tr",
                 { onclick: () => showHistory(c) },
                 h("td", { class: "mono" }, c.info.serial),
-                h("td", {}, tx.gases[c.info.gas]),
+                h("td", {}, tx.gases[S.gasKey(c.info)]),
                 h("td", {}, ownerText(c.info.owner)),
                 h("td", {}, locationText(c.state)),
                 h("td", {}, c.state ? h("span", { class: "chip " + c.state.condition }, tx.conditions[c.state.condition]) : "—"),
@@ -792,7 +793,7 @@ function viewCylinders() {
 /** What a correction wrote, in words. */
 function correctionText(l) {
   const tx = t();
-  const parts = [`${tx.gas}: ${tx.gases[l.gas]}`];
+  const parts = [`${tx.gas}: ${tx.gases[S.gasKey(l)]}`];
   if (l.capacityL) parts.push(`${l.capacityL} l`);
   if (l.owner) parts.push(`${tx.ownedBy} ${ownerText(l.owner)}`);
   if (l.test) parts.push(`${tx.testDue} ${testText(l.test)}`);
@@ -837,7 +838,7 @@ function ownerPicker(current) {
 function correctForm(c) {
   const tx = t();
   const k = st.correcting;
-  const gas = h("select", {}, S.GASES.map((g) => h("option", { value: g, selected: g === c.info.gas }, tx.gases[g])));
+  const gas = h("select", {}, S.GAS_KEYS.map((g) => h("option", { value: g, selected: g === S.gasKey(c.info) }, tx.gases[g])));
   const litres = h("input", { type: "number", inputmode: "decimal", value: c.info.capacityL || "" });
   const owner = ownerPicker(c.info.owner);
   const mode = h("select", { onchange: (e) => (k.mode = e.target.value) }, [["due", tx.testDue], ["last", tx.testLast]].map(([v, n]) => h("option", { value: v, selected: v === k.mode }, n)));
@@ -847,7 +848,7 @@ function correctForm(c) {
   const save = () => {
     if (!reason.value.trim()) return say(tx.needReason, "err");
     const changes = {};
-    if (gas.value !== c.info.gas) changes.gas = gas.value;
+    if (gas.value !== S.gasKey(c.info)) Object.assign(changes, S.gasFields(gas.value), gas.value === "pack16" ? {} : { pack: null });
     const l = litres.value ? Number(litres.value) : null;
     if (l !== (c.info.capacityL || null)) changes.capacityL = l;
     if (!owner.value()) return say(tx.chooseOwner, "err");
@@ -891,7 +892,7 @@ function viewDocuments() {
             h(
               "table",
               {},
-              h("tbody", {}, doc.lines.map((l) => h("tr", {}, h("td", { class: "mono" }, l.serial), h("td", {}, tx.gases[l.gas]), h("td", {}, tx.movements[l.movement]), h("td", {}, tx.conditions[l.condition]), h("td", { class: "warn small" }, l.anomaly || ""))))
+              h("tbody", {}, doc.lines.map((l) => h("tr", {}, h("td", { class: "mono" }, l.serial), h("td", {}, tx.gases[S.gasKey(l)]), h("td", {}, tx.movements[l.movement]), h("td", {}, tx.conditions[l.condition]), h("td", { class: "warn small" }, l.anomaly || ""))))
             )
           );
         })
@@ -904,20 +905,56 @@ function cpForm(type, cp) {
   const name = h("input", { type: "text", value: cp ? cp.name : "" });
   const code = h("input", { type: "text", value: cp && cp.code ? cp.code : "", maxlength: "20" });
   const emails = h("input", { type: "text", value: cp ? cp.emails.join(", ") : "" });
-  const save = () =>
+  const dep = type === "customer" ? depositFields(cp) : null;
+  const save = () => {
+    if (dep && dep.error()) return say(dep.error(), "err");
     change(async () => {
-      const fields = { type, name: name.value, code: code.value.trim() || undefined, emails: emailList(emails.value) };
+      const fields = { type, name: name.value, code: code.value.trim() || undefined, emails: emailList(emails.value), ...(dep ? { deposit: dep.value() } : {}) };
       if (cp) await O.updateCounterparty(st.ctx, st.keys, cp.id, fields, cp.raw);
       else await O.addCounterparty(st.ctx, st.keys, fields);
     });
+  };
   return h(
     "div",
     { class: "form" },
     h("label", {}, tx.name, name),
     h("label", {}, tx.code, code, h("span", { class: "hint" }, tx.codeHint)),
     h("label", {}, tx.emails, emails, h("span", { class: "hint" }, tx.emailsHint)),
+    dep ? dep.el : null,
     h("div", { class: "row" }, btn(tx.cancel, () => { st.editing = null; render(); }, "ghost"), btn(tx.save, save, "primary"))
   );
+}
+
+const eur = (n) => new Intl.NumberFormat(st.lang === "en" ? "en-GB" : "it-IT", { style: "currency", currency: "EUR" }).format(n);
+/** A customer's plan in words: "Mensile · 3,00 €". */
+const planText = (d) => (!d ? "" : d.plan === "exempt" || d.price === undefined ? t().dep.plans[d.plan] : `${t().dep.plans[d.plan]} · ${eur(d.price)}`);
+
+/** The deposit's fields of a customer's form (0.3.6): the plan, its price, the Pack 16 price, the contract's date. */
+function depositFields(cp) {
+  const tx = t().dep;
+  const d = (cp && cp.deposit) || {};
+  const plan = h("select", {}, [["", tx.none], ...S.DEPOSIT_PLANS.map((p) => [p, tx.plans[p]])].map(([v, n]) => h("option", { value: v, selected: (d.plan || "") === v }, n)));
+  const price = h("input", { type: "number", min: "0", step: "0.01", value: d.price === undefined ? "" : String(d.price) });
+  const p16 = h("input", { type: "number", min: "0", step: "0.01", value: d.pack16Price === undefined ? "" : String(d.pack16Price) });
+  const since = h("input", { type: "date", value: d.since || "" });
+  const priceHint = h("span", { class: "hint" });
+  const priceLabel = h("label", {}, tx.price, price, priceHint);
+  const p16Label = h("label", {}, tx.pack16Price, p16, h("span", { class: "hint" }, tx.pack16Hint));
+  const sinceLabel = h("label", {}, tx.since, since);
+  const show = () => {
+    const p = plan.value;
+    priceLabel.style.display = p16Label.style.display = p && p !== "exempt" ? "" : "none";
+    sinceLabel.style.display = p === "unlimited" ? "" : "none";
+    priceHint.textContent = tx.priceHint[p] || "";
+  };
+  plan.addEventListener("change", show);
+  show();
+  const num = (el) => (el.value === "" ? undefined : Number(el.value));
+  return {
+    el: h("fieldset", { class: "deposit" }, h("legend", {}, tx.title), h("label", {}, tx.plan, plan), priceLabel, p16Label, sinceLabel),
+    error: () => (plan.value === "unlimited" && !since.value ? tx.needSince : null),
+    value: () => (plan.value ? { plan: plan.value, price: num(price), pack16Price: num(p16), since: plan.value === "unlimited" ? since.value : undefined } : undefined),
+  };
 }
 
 /** What a counterparty is found by in the search: name, code, e-mails. */
@@ -1013,7 +1050,7 @@ function cpItem(type, c, rows) {
   const el = h(
     "div",
     { class: "item" },
-    h("div", {}, h("b", {}, c.name), c.code ? h("span", { class: "chip" }, c.code) : null, h("div", { class: "dim small" }, c.emails.join(", ") || "—")),
+    h("div", {}, h("b", {}, c.name), c.code ? h("span", { class: "chip" }, c.code) : null, c.deposit ? h("span", { class: "chip" }, planText(c.deposit)) : null, h("div", { class: "dim small" }, c.emails.join(", ") || "—")),
     h("div", { class: "row" }, btn(tx.edit, () => { st.editing = { type, cp: c }; render(); }, "ghost small"), btn(tx.remove, () => confirm(tx.confirmRemove(c.name)) && change(() => O.removeCounterparty(st.ctx, st.keys, c.id, c.raw)), "ghost small danger"))
   );
   rows.push([el, cpSearchText(c), letterOf(c.name)]);
@@ -1394,8 +1431,123 @@ function viewExport() {
   );
 }
 
+// ------------------------------------------------------------------------------------------------
+// Deposits (0.3.6, docs/deposits.md): for a month, what each customer's plan bills, its amount, how far
+// it was invoiced; "Mark as invoiced" writes the customers' marks (one confirmation per 30 customers).
+// ------------------------------------------------------------------------------------------------
+
+const periodText = (p) => {
+  const tx = t().dep;
+  const m = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
+  if (p.kind === "month") return tx.kinds.month(`${p.from.slice(5, 7)}/${p.from.slice(0, 4)}`);
+  return `${tx.kinds[p.kind]} ${m(p.from)} – ${m(p.to)}`;
+};
+
+function depositsCsv(rows) {
+  const tx = t();
+  const d = tx.dep;
+  const money = (n) => (n === null ? "" : st.lang === "en" ? n.toFixed(2) : n.toFixed(2).replace(".", ","));
+  const lines = [];
+  for (const r of rows) for (const p of r.due) lines.push([r.cp.name, r.cp.code || "", d.plans[r.cp.deposit.plan], periodText(p), p.serials.join(" "), p.gas ? tx.gases[p.gas] : "", p.from, p.to, money(p.amount), p.counted ? d.counted : ""]);
+  return E.toCsv([tx.counterparty, tx.export.customerCode, d.plan, d.period, d.serials, tx.gas, d.from, d.to, d.amount, d.note], lines, st.lang === "en" ? "," : ";");
+}
+
+async function markInvoiced(ids) {
+  const tx = t();
+  const v = st.dep;
+  const end = Dp.lastDayOfMonth(v.month);
+  const at = nowSec();
+  const changes = ids.map((id) => {
+    const c = st.data.cps.find((x) => x.id === id);
+    return { cpId: id, seen: c.raw, fields: { billing: Dp.markInvoiced(c.billing, end, (v.numbers[id] || "").trim() || undefined, at) } };
+  });
+  const batches = [];
+  for (let i = 0; i < changes.length; i += O.IMPORT_BATCH) batches.push(changes.slice(i, i + O.IMPORT_BATCH));
+  st.msg = null;
+  let done = 0;
+  try {
+    for (let i = 0; i < batches.length; i++) {
+      st.busy = tx.dep.marking(i + 1, batches.length);
+      render();
+      await O.updateCounterparties(st.ctx, st.keys, batches[i]);
+      done += batches[i].length;
+    }
+    st.msg = { text: tx.dep.marked(done), cls: "ok" };
+    v.sel.clear();
+    v.numbers = {};
+  } catch (e) {
+    st.msg = { text: e && e.code === "CHANGED" ? tx.changedElsewhere : tx.dep.markStopped(done, changes.length, e.plain ? e.message : failText(e)), cls: "err" };
+  }
+  st.busy = tx.loading;
+  render();
+  await loadAll().catch(() => {});
+  st.busy = null;
+  lastActive = Date.now();
+  render();
+}
+
+function viewDeposits() {
+  const tx = t();
+  const d = tx.dep;
+  const v = (st.dep = st.dep || { month: localDay(Date.now()).slice(0, 7), sel: new Set(), numbers: {}, open: null, onlyDue: true });
+  const rows = Dp.month(st.data, v.month, localDay(Date.now()));
+  const noPlan = st.data.cps.filter((c) => c.type === "customer" && !c.archived && !c.deposit).length;
+  const shown = rows.filter((r) => !v.onlyDue || r.due.length || st.dep.open === r.cp.id);
+  const due = rows.filter((r) => r.due.length);
+  const total = Math.round(due.reduce((a, r) => a + r.dueTotal, 0) * 100) / 100;
+  const end = Dp.lastDayOfMonth(v.month);
+  const month = h("input", { type: "month", value: v.month, "aria-label": d.month, onchange: (e) => { if (e.target.value) { v.month = e.target.value; v.sel.clear(); render(); } } });
+  const trs = [];
+  const search = shown.length > 10
+    ? h("input", { type: "search", class: "search", placeholder: tx.searchCp, oninput: (e) => { const q = e.target.value.trim().toLowerCase(); for (const [el, text] of trs) el.style.display = !q || text.includes(q) ? "" : "none"; } })
+    : null;
+  const row = (r) => {
+    const c = r.cp;
+    const box = r.due.length ? h("input", { type: "checkbox", checked: v.sel.has(c.id), "aria-label": d.select(c.name), onchange: (e) => (e.target.checked ? v.sel.add(c.id) : v.sel.delete(c.id)) }) : null;
+    const number = r.due.length ? h("input", { type: "text", class: "number", maxlength: "40", placeholder: d.invoiceNumber, value: v.numbers[c.id] || "", oninput: (e) => (v.numbers[c.id] = e.target.value) }) : null;
+    const tr = h("tr", {},
+      h("td", {}, box),
+      h("td", {}, h("b", {}, c.name), c.code ? h("span", { class: "chip" }, c.code) : null, h("div", { class: "dim small" }, planText(c.deposit))),
+      h("td", {}, r.due.length ? `${r.due.length} · ${eur(r.dueTotal)}${r.missingPrice ? " *" : ""}` : h("span", { class: "dim" }, d.nothingDue)),
+      h("td", { class: "small" }, r.invoicedTo ? d.invoicedTo(`${r.invoicedTo.slice(8, 10)}/${r.invoicedTo.slice(5, 7)}/${r.invoicedTo.slice(0, 4)}`, r.number) : h("span", { class: "dim" }, d.never)),
+      h("td", {}, number),
+      h("td", { class: "row" },
+        btn(v.open === c.id ? d.hide : d.details, () => { v.open = v.open === c.id ? null : c.id; render(); }, "ghost small"),
+        c.billing ? btn(d.undo, () => confirm(d.confirmUndo(c.name)) && change(() => O.updateCounterparty(st.ctx, st.keys, c.id, { billing: Dp.undoMark(c.billing) }, c.raw)), "ghost small danger") : null));
+    trs.push([tr, cpSearchText(c)]);
+    const out = [tr];
+    if (v.open === c.id) {
+      const all = Dp.periods(st.data, end < localDay(Date.now()) ? end : localDay(Date.now())).filter((p) => p.cpId === c.id);
+      out.push(h("tr", { class: "detail" }, h("td", { colspan: "6" },
+        all.length
+          ? h("table", {}, h("tbody", {}, all.map((p) => h("tr", {}, h("td", {}, periodText(p)), h("td", { class: "mono" }, p.serials.join(" ")), h("td", {}, p.gas ? tx.gases[p.gas] : ""), h("td", {}, p.amount === null ? d.noPrice : eur(p.amount)), h("td", { class: p.invoiced ? "dim" : "warn" }, p.invoiced ? d.invoicedWith(p.number) : d.toInvoice), h("td", { class: "dim small" }, p.counted ? d.counted : "")))))
+          : h("p", { class: "dim" }, d.noPeriods))));
+    }
+    return out;
+  };
+  return h(
+    "section",
+    { class: "panel deposits" },
+    h("h2", {}, tx.tabs.deposits),
+    h("p", { class: "dim" }, d.intro),
+    h("div", { class: "row wrap" }, h("label", {}, d.month, month), h("label", { class: "check" }, h("input", { type: "checkbox", checked: v.onlyDue, onchange: (e) => { v.onlyDue = e.target.checked; render(); } }), d.onlyDue)),
+    h("p", {}, d.summary(due.length, eur(total), `${end.slice(8, 10)}/${end.slice(5, 7)}/${end.slice(0, 4)}`)),
+    noPlan ? h("p", { class: "warn small" }, d.noPlan(noPlan)) : null,
+    rows.some((r) => r.missingPrice) ? h("p", { class: "warn small" }, d.missingPrice) : null,
+    h("div", { class: "row wrap" },
+      btn(d.selectAllDue, () => { for (const r of due) v.sel.add(r.cp.id); render(); }, "ghost small"),
+      btn(d.mark(`${end.slice(8, 10)}/${end.slice(5, 7)}/${end.slice(0, 4)}`), () => { if (!v.sel.size) return say(d.noneSelected, "err"); if (confirm(d.confirmMark(v.sel.size))) markInvoiced([...v.sel]); }, "primary small"),
+      due.length ? btn(d.download, () => saveFile(`gastrace-${tx.export.files.deposits}-${v.month}.csv`, depositsCsv(due)), "small") : null),
+    search,
+    shown.length
+      ? h("table", { class: "dep-table" }, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, tx.counterparty), h("th", {}, d.dueCol), h("th", {}, d.invoicedCol), h("th", {}, d.invoiceNumber), h("th", {}, ""))), h("tbody", {}, shown.map(row)))
+      : h("p", { class: "dim" }, rows.length ? d.allInvoiced : d.noCustomersWithPlan),
+    h("p", { class: "dim small" }, d.howItWorks)
+  );
+}
+
 function viewMain() {
-  const v = { overview: viewOverview, cylinders: viewCylinders, documents: viewDocuments, counterparties: viewCounterparties, phones: viewPhones, settings: viewSettings, export: viewExport }[st.tab];
+  const v = { overview: viewOverview, cylinders: viewCylinders, documents: viewDocuments, counterparties: viewCounterparties, deposits: viewDeposits, phones: viewPhones, settings: viewSettings, export: viewExport }[st.tab];
   const problems = st.data.problems || [];
   return [tabs(), problems.length ? h("div", { class: "msg err", role: "status" }, t().problems(problems.length)) : null, v()].filter(Boolean);
 }

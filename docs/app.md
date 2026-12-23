@@ -9,7 +9,8 @@ at the top right. It speaks plain words only: cylinders, delivery notes, custome
   type the delivery note number, send. For each cylinder the app reads its last state and proposes the
   movement: a cylinder at the depot or never seen is a delivery (full); a cylinder at this customer is a
   collection (empty by default; full or defective can be chosen). A new cylinder asks for its gas, who
-  owns it (ours, a refill plant, or other: a customer's, not tracked by name, from 0.3.5) and its periodic test
+  owns it (ours, a refill plant, or other: a customer's, not tracked by name, from 0.3.5) and its periodic test;
+  a bundle of 16 cylinders is recorded as the "gas" Pack 16 (0.3.6; stored as `other` with `pack: 16`)
   (the last test or the expiry, as stamped, or unreadable). Warnings (a cylinder recorded at another
   customer, at a refill plant, retired, another customer's own cylinder, an expired test) must be
   confirmed before sending, and are listed in the e-mail.

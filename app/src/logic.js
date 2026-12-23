@@ -274,7 +274,7 @@ async function buildDocument({ registry, operator, counterparty, kind, number, l
     const g = { mints: [], updates: [] };
     if (!l.known) {
       g.mints.push(l.tokenId);
-      const info = S.validateInfo({ v: 1, serial: l.serial, gas: l.gas, capacityL: l.capacityL, owner: l.owner || "supplier", registeredAt: now });
+      const info = S.validateInfo({ v: 1, serial: l.serial, ...S.gasFields(l.gas), capacityL: l.capacityL, owner: l.owner || "supplier", registeredAt: now });
       g.updates.push({ tokenId: l.tokenId, dataKey: S.INFO_KEY, expectedHash: S.EMPTY_HASH, newValue: await S.encryptValue(keys, l.tokenId, "info", info) });
     }
     // The periodic test goes from state to state: the line's (new, or back tested), else the last state's.
@@ -298,7 +298,7 @@ async function buildDocument({ registry, operator, counterparty, kind, number, l
     lines: lines.map((l) => ({
       tokenId: l.tokenId,
       serial: l.serial,
-      gas: l.gas,
+      ...S.gasFields(l.gas),
       movement: l.movement,
       condition: l.condition,
       anomaly: l.anomaly ? l.anomaly.code + (l.anomaly.name ? `: ${l.anomaly.name}` : "") : undefined,

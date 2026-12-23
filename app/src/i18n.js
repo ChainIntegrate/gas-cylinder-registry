@@ -162,6 +162,7 @@ const T = {
       argon_co2: "Argon/CO₂",
       helium: "Elio",
       other: "Altro",
+      pack16: "Pack 16",
     },
     locations: { depot: "In deposito", customer: (n) => `Presso ${n}`, refill: (n) => `In ricarica presso ${n}` },
     anomalies: {
@@ -353,6 +354,7 @@ const T = {
       argon_co2: "Argon/CO₂",
       helium: "Helium",
       other: "Other",
+      pack16: "Pack 16",
     },
     locations: { depot: "At the depot", customer: (n) => `At ${n}`, refill: (n) => `Being refilled at ${n}` },
     anomalies: {
