@@ -126,15 +126,22 @@ async function main() {
 
   // The last step: the supplier's e-mail for the handover alerts, signed in the wallet; the register's status.
   await see("Ultimo passo: la mail per gli avvisi di cessione");
-  const beforeAlerts = await page.locator("tbody").innerText();
+  const beforeAlerts = await page.locator("table.registers > tbody").innerText();
   await page.getByLabel("Mail (separate da virgola, al massimo 5)").first().fill("ufficio@example.com");
   await click("Salva avvisi");
   await see("Avvisi di cessione impostati.");
   await shot("alerts");
-  const afterAlerts = await page.locator("tbody").innerText();
+  const afterAlerts = await page.locator("table.registers > tbody").innerText();
+
+  // The relayer (0.3.6): its address, balance and activity; a register's line opens its activity.
+  const relayerText = await page.locator(".relayer").innerText();
+  await page.locator("table.registers button.linkish").first().click();
+  await see("Attività di Argonia Gas Tecnici");
+  const registerDetail = await page.locator("tr.detail").innerText();
+  await shot("relayer");
 
   // The register: the factory's, owned by the supplier, without its data key yet.
-  const address = (await page.locator("a.mono").first().innerText()).trim();
+  const address = (await page.locator(".result a.mono").first().innerText()).trim();
   const ctx = await O.context({ provider, registry: address });
   const reg = new ethers.Contract(address, O.REGISTRY_ABI, provider);
   const checks = [
@@ -146,6 +153,7 @@ async function main() {
     ["listed on the page", (await page.locator("main").innerText()).includes("Argonia Gas Tecnici")],
     ["the register's status lists what is left: alerts, the first sign-in, a phone", /avvisi di cessione da impostare/.test(beforeAlerts) && /primo accesso del fornitore/.test(beforeAlerts) && /nessun telefono/.test(beforeAlerts)],
     ["handover alerts set from the page, signed by the factory's owner", /Avvisi a u\*\*\*@example\.com/.test(afterAlerts) && !/avvisi di cessione da impostare/.test(afterAlerts)],
+    ["the relayer's address, balance and activity; a register's activity on its line (0.3.6)", /Indirizzo: 0x[0-9a-fA-F]{40}/.test(relayerText) && /LYX/.test(relayerText) && /Attività degli ultimi 30 giorni/.test(relayerText) && /Solo i conteggi/.test(registerDetail)],
     ["no page errors", errors.length === 0],
   ];
   let ok = true;

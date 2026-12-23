@@ -178,7 +178,7 @@ describe("relayer", function () {
 
   it("stops a registry's e-mails at its daily limit; the documents are still recorded", async function () {
     await new Promise((res) => server.close(res));
-    const relayer = createRelayer({ provider: ethers.provider, wallet: relayerSigner, config: { chainId: 31337, factory: await factory.getAddress(), limits: { mailsPerRegistryPerDay: 1 } }, sendMail: async (m) => mails.push(m), logger: () => {} });
+    const relayer = createRelayer({ provider: ethers.provider, wallet: relayerSigner, config: { chainId: 31337, factory: await factory.getAddress(), limits: { mailsPerRegistryPerDay: 1 } }, sendMail: async (m) => m.to && mails.push(m), logger: () => {} });
     server = relayer.server;
     await new Promise((res) => server.listen(0, "127.0.0.1", res));
     base = `http://127.0.0.1:${server.address().port}`;
@@ -196,7 +196,7 @@ describe("relayer", function () {
   it("a demonstration register: its e-mails only to the configured addresses, its own daily limit", async function () {
     await new Promise((res) => server.close(res));
     const config = { chainId: 31337, factory: await factory.getAddress(), limits: { perIpPerMinute: 1000 }, demoRegistries: { [ctx.address.toLowerCase()]: { perDay: 2, mailTo: ["revisione@example.com"] } } };
-    const relayer = createRelayer({ provider: ethers.provider, wallet: relayerSigner, config, sendMail: async (m) => mails.push(m), logger: () => {} });
+    const relayer = createRelayer({ provider: ethers.provider, wallet: relayerSigner, config, sendMail: async (m) => m.to && mails.push(m), logger: () => {} });
     server = relayer.server;
     await new Promise((res) => server.listen(0, "127.0.0.1", res));
     base = `http://127.0.0.1:${server.address().port}`;
@@ -216,6 +216,53 @@ describe("relayer", function () {
     expect(mails).to.have.length(1);
     // Its daily limit (2), lower than a register's.
     expect((await send()).status).to.equal(429);
+  });
+
+  it("counts its activity per day and register, and alerts ChainIntegrate once a day per problem (0.3.6)", async function () {
+    await new Promise((res) => server.close(res));
+    let failMail = false;
+    const alerts = [];
+    const relayer = createRelayer({
+      provider: ethers.provider,
+      wallet: relayerSigner,
+      config: { chainId: 31337, factory: await factory.getAddress(), limits: { perIpPerMinute: 1000 } },
+      sendMail: async (m) => {
+        if (!m.to) return alerts.push(m.subject); // ChainIntegrate's own mail (NOTIFICATION_EMAIL)
+        if (failMail) throw new Error("SMTP down");
+        mails.push(m);
+      },
+      logger: () => {},
+    });
+    server = relayer.server;
+    await new Promise((res) => server.listen(0, "127.0.0.1", res));
+    base = `http://127.0.0.1:${server.address().port}`;
+    const send = async () => {
+      const op = await delivery(1);
+      const mail = facts(["demo@example.com"]);
+      const { body } = await post("/gcr/document", { ...op, mail, mailSignature: await S.signMail(phone, ctx.address, op.digest, mail) });
+      return waitFor(body.hash);
+    };
+    await send();
+    failMail = true;
+    await send();
+    await send(); // a second e-mail failure: no second alert
+    // A refused document (an unauthorized signer): counted as a refusal of the register.
+    const stranger = ethers.Wallet.createRandom();
+    const op = await delivery(1);
+    await post("/gcr/document", { ...op, signer: stranger.address });
+    const stats = (await get("/gcr/stats?days=30")).body;
+    expect(stats.relayer).to.equal(relayerSigner.address);
+    expect(stats.days).to.have.length(1);
+    const d = stats.days[0];
+    expect(d).to.include({ docs: 3, mailSent: 1, mailFailed: 2, refused: 1, failed: 0 });
+    expect(Number(d.lyx)).to.be.greaterThan(0);
+    const r = d.regs[ctx.address.toLowerCase()];
+    expect(r).to.include({ docs: 3, mailFailed: 2, refused: 1 });
+    expect(Number(stats.balance)).to.be.greaterThan(0);
+    expect(stats.daysLeft).to.be.a("number");
+    expect(alerts.filter((a) => /e-mail did not leave/.test(a))).to.have.length(1);
+    // Nothing of the e-mails' recipients or contents in the counts.
+    expect(JSON.stringify(stats)).to.not.match(/example\.com|Officina|AR-/);
   });
 
   it("refuses an e-mail not signed by the phone, or changed after signing", async function () {

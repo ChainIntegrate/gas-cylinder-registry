@@ -108,6 +108,13 @@ change the notice and its date with it.
 
 ## The operator page (ChainIntegrate only)
 
+**The relayer** (0.3.6): its address (to top it up) and balance, how many days the balance lasts at the
+last 30 days' use, the operations and problems of the last 30 days, a chart of each day's documents and
+owners' operations with its problems marked, and a table of the days; clicking a register's name opens
+that register's activity (counts only: ChainIntegrate cannot read the documents). From `/gcr/stats`
+([relayer/README.md](../relayer/README.md)); the e-mail alerts are the relayer's.
+
+
 `https://gastrace.chainintegrate.it/operator.html` (not indexed): ChainIntegrate creates a supplier's
 register from the browser instead of the command line.
 

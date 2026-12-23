@@ -345,6 +345,10 @@ Details: [relayer/README.md](relayer/README.md).
   and to how many people, never its content. The e-mail is plaintext in transit to the relayer: the one
   place where data leaves the encryption, by choice, so that its delivery can be checked.
 - It announces the latest app release (`/gcr/info`, from a file on the server).
+- It counts its activity per day and register (`/gcr/stats`, 0.3.6: operations, failures, refusals,
+  e-mails, LYX spent; numbers only) for the operator page, and e-mails ChainIntegrate when something
+  goes wrong (an operation not sent or failed, an e-mail not sent, a register near its limit or with many
+  refusals, a balance lasting under 30 days), at most once a day for each kind.
 
 ## 8. The app
 

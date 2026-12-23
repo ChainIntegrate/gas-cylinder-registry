@@ -134,6 +134,8 @@ function loadConfig(file) {
   if (c.stateFile === undefined) c.stateFile = "/var/lib/gcr-relayer/journal.json";
   // The handover alert addresses set from the operator page, beside the journal.
   if (c.alertsFile === undefined) c.alertsFile = "/var/lib/gcr-relayer/alerts.json";
+  // The activity's counts per day (the operator page, the alerts), beside the journal.
+  if (c.statsFile === undefined) c.statsFile = "/var/lib/gcr-relayer/stats.json";
   return c;
 }
 
@@ -165,6 +167,88 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
   const registryDay = new Map(); // registry|day -> count
   let queue = Promise.resolve();
   let lastLowBalanceMail = 0;
+  const startedAt = Math.floor(Date.now() / 1000);
+
+  // --- The activity (0.3.6): counts per day, for the operator page (/gcr/stats) and the alerts ---
+  // Only numbers: operations sent, failed or refused, e-mails sent or not, LYX spent, per day and per
+  // register; never an address that receives e-mail or what a document says. The same numbers can be
+  // read by anyone from the relayer's transactions on the explorer. Kept in config.statsFile, 400 days.
+  const STATS_DAYS = 400;
+  const statsDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: config.mailTimeZone || "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const FIELDS = ["docs", "owner", "mailSent", "mailFailed", "failed", "refused"];
+  let stats = { since: statsDay(), days: {} };
+  if (config.statsFile && fs.existsSync(config.statsFile)) {
+    try {
+      const s = JSON.parse(fs.readFileSync(config.statsFile, "utf8"));
+      if (s && s.days && typeof s.days === "object") stats = { since: s.since || statsDay(), days: s.days };
+    } catch (e) {
+      log(`stats ${config.statsFile} unreadable (${e.message}): starting again`);
+    }
+  }
+  let statsTimer = null;
+  function saveStats() {
+    if (!config.statsFile || statsTimer) return;
+    statsTimer = setTimeout(() => {
+      statsTimer = null;
+      try {
+        const tmp = `${config.statsFile}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(stats), { mode: 0o600 });
+        fs.renameSync(tmp, config.statsFile);
+      } catch (e) {
+        log(`stats not saved: ${e.message}`);
+      }
+    }, 1000);
+    if (statsTimer.unref) statsTimer.unref();
+  }
+  function today() {
+    const day = statsDay();
+    if (!stats.days[day]) {
+      stats.days[day] = { regs: {}, gasWei: "0", alerted: [] };
+      const keep = Object.keys(stats.days).sort().slice(-STATS_DAYS);
+      for (const k of Object.keys(stats.days)) if (!keep.includes(k)) delete stats.days[k];
+    }
+    return stats.days[day];
+  }
+  /** Counts `field` for today, and for the register when known. */
+  function count(registry, field, n = 1) {
+    const d = today();
+    d[field] = (d[field] || 0) + n;
+    if (registry && isAddress(registry)) {
+      const r = (d.regs[registry.toLowerCase()] = d.regs[registry.toLowerCase()] || {});
+      r[field] = (r[field] || 0) + n;
+    }
+    saveStats();
+    return registry && isAddress(registry) ? d.regs[registry.toLowerCase()][field] : d[field];
+  }
+  function spent(registry, wei) {
+    const d = today();
+    d.gasWei = (BigInt(d.gasWei || "0") + wei).toString();
+    if (registry && isAddress(registry)) {
+      const r = (d.regs[registry.toLowerCase()] = d.regs[registry.toLowerCase()] || {});
+      r.gasWei = (BigInt(r.gasWei || "0") + wei).toString();
+    }
+    saveStats();
+  }
+  /** The LYX spent per day over the last `n` days with activity, in wei (for the autonomy). */
+  function averageDailyWei(n = 30) {
+    const days = Object.keys(stats.days).sort().slice(-n);
+    if (!days.length) return 0n;
+    return days.reduce((a, k) => a + BigInt(stats.days[k].gasWei || "0"), 0n) / BigInt(days.length);
+  }
+  /**
+   * An alert to ChainIntegrate (NOTIFICATION_EMAIL), at most once a day for each kind and register, so
+   * that a problem repeated a hundred times sends one e-mail.
+   */
+  function alertOnce(kind, registry, subject, text) {
+    const d = today();
+    const key = `${kind}|${registry || ""}`;
+    if (d.alerted.includes(key)) return;
+    d.alerted.push(key);
+    saveStats();
+    log(`ALERT ${kind}${registry ? ` ${registry}` : ""}: ${subject}`);
+    if (sendMail) sendMail({ subject: `GasTrace relayer: ${subject}`, text }).catch((e) => log(`alert mail failed: ${e.message}`));
+  }
+  const REFUSALS_ALERT = 20; // refusals of one register in a day worth an alert
 
   // --- the journal (external review A07) ---
   // With config.stateFile, what the relayer sent survives a restart: each transaction's state, the
@@ -251,6 +335,10 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
     const key = dayKey(registry);
     if (registryDay.size > 10000) registryDay.clear();
     registryDay.set(key, (registryDay.get(key) || 0) + 1);
+    const max = dailyLimit(registry);
+    if (registryDay.get(key) === Math.ceil(max * 0.8)) {
+      alertOnce("near_limit", registry, "a register is near its daily limit", `The register ${registry} sent ${registryDay.get(key)} operations today, of its ${max}: past the limit its documents wait until tomorrow.`);
+    }
   }
 
   // A factory's answer: yes is kept for good (a registry stays one), no for ten minutes, so that repeated
@@ -311,7 +399,7 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
     return { error: e && (e.shortMessage || e.message) ? String(e.shortMessage || e.message) : "reverted" };
   }
 
-  async function relay(registry, method, args, opSignature, mail) {
+  async function relay(registry, method, args, opSignature, mail, kind = "owner") {
     const opKey = keccak256(opSignature);
     if (byOperation.has(opKey)) return { hash: byOperation.get(opKey), repeated: true };
     checkQuota(registry); // before the simulation: a registry at its limit costs no call to the node
@@ -355,11 +443,19 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
       if (byOperation.size > 5000) byOperation.delete(byOperation.keys().next().value);
       saveJournal();
       log(`sent ${method} to ${registry}: ${tx.hash}`);
+      count(registry, kind);
       follow(tx.hash);
       return tx.hash;
     });
     queue = send.catch(() => {});
-    return { hash: await send };
+    try {
+      return { hash: await send };
+    } catch (e) {
+      // Checked and simulated, but the network did not take it (the node, the balance, the nonce).
+      count(registry, "failed");
+      alertOnce("send_failed", registry, "an operation could not be sent", `The relayer could not send a ${method} to the register ${registry}: ${e.shortMessage || e.message}. The phone or the page keeps it and tries again; check the relayer (journalctl -u gcr-relayer) and its balance.`);
+      throw e;
+    }
   }
 
   /** Waits for a transaction (sent now, or left pending by a restart), then sends its e-mail. */
@@ -379,6 +475,12 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
         }
         entry.state = receipt.status === 1 ? "confirmed" : "failed";
         if (receipt) entry.blockNumber = receipt.blockNumber;
+        const price = receipt.gasPrice || receipt.effectiveGasPrice || 0n;
+        spent(entry.registry, BigInt(receipt.gasUsed || 0n) * BigInt(price));
+        if (entry.state === "failed") {
+          count(entry.registry, "failed");
+          alertOnce("tx_failed", entry.registry, "an operation failed on the network", `The transaction ${hash} to the register ${entry.registry} failed (block ${receipt.blockNumber}): what it carried is not recorded. The phone or the page sees it as refused.`);
+        }
         log(`${hash} ${entry.state}${receipt ? ` in block ${receipt.blockNumber}, gas ${receipt.gasUsed}` : ""}`);
       } catch (e) {
         // Still unknown after 30 minutes (or the node failed): left pending, taken up at the next start.
@@ -403,10 +505,13 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
           if (to.length) {
             await sendMail({ to: to.join(", "), subject: m.subject, text: m.text });
             entry.mail = "sent";
+            count(entry.registry, "mailSent");
           } else entry.mail = "not_sent";
         } catch (e) {
           entry.mail = "failed";
           log(`mail for ${hash} failed: ${e.message}`);
+          count(entry.registry, "mailFailed");
+          alertOnce("mail_failed", entry.registry, "a document's e-mail did not leave", `The e-mail of the document ${hash} (register ${entry.registry}) was not sent: ${e.message}. The document is recorded; the phone shows "e-mail not sent" and can send it itself.`);
         }
       }
       pendingMail.delete(hash); // its content leaves the disk with the next save
@@ -419,7 +524,11 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
 
   async function checkBalance() {
     const balance = await provider.getBalance(wallet.address);
-    if (balance >= parseEther(String(config.minBalanceWarn))) return;
+    const avg = averageDailyWei();
+    if (avg > 0n && balance / avg < 30n) {
+      alertOnce("autonomy", null, "the balance lasts less than 30 days", `The relayer ${wallet.address} has ${formatEther(balance)} LYX; at the last 30 days' use (${formatEther(avg)} LYX a day) it lasts about ${balance / avg} days. Top it up on LUKSO.`);
+    }
+    if (balance >= parseEther(String(config.minBalanceWarn || "0.5"))) return;
     log(`WARNING: relayer balance ${formatEther(balance)} LYX, below ${config.minBalanceWarn}`);
     if (sendMail && Date.now() - lastLowBalanceMail > 24 * 3600 * 1000) {
       lastLowBalanceMail = Date.now();
@@ -710,6 +819,31 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
     };
   }
 
+  /** The activity for the operator page (0.3.6): the relayer, its balance and autonomy, the last `days` days. */
+  async function getStats(days) {
+    const n = Math.max(1, Math.min(STATS_DAYS, Number(days) || 90));
+    const balance = await provider.getBalance(wallet.address);
+    const avg = averageDailyWei();
+    const keys = Object.keys(stats.days).sort().slice(-n);
+    return {
+      relayer: wallet.address,
+      balance: formatEther(balance),
+      minBalanceWarn: String(config.minBalanceWarn || "0.5"),
+      avgDaily: formatEther(avg),
+      daysLeft: avg > 0n ? Number(balance / avg) : null,
+      mail: Boolean(sendMail),
+      startedAt,
+      since: stats.since,
+      perRegistryPerDay: limits.perRegistryPerDay,
+      pending: [...txs.values()].filter((t) => t.state === "pending").length,
+      days: keys.map((k) => {
+        const d = stats.days[k];
+        const pick = (o) => ({ ...Object.fromEntries(FIELDS.map((f) => [f, o[f] || 0])), lyx: formatEther(BigInt(o.gasWei || "0")) });
+        return { day: k, ...pick(d), regs: Object.fromEntries(Object.entries(d.regs || {}).map(([a, r]) => [a, pick(r)])) };
+      }),
+    };
+  }
+
   async function postDocument(body, ip) {
     ipLimit(ip);
     const registry = await checkRegistry(body.registry);
@@ -760,7 +894,7 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
       }
       await checkMailSignature(registry, body.signer, digest, mail, body.mailSignature);
     }
-    return relay(registry, "recordDocument", [payload, getAddress(body.signer), validity, signature], signature, mail);
+    return relay(registry, "recordDocument", [payload, getAddress(body.signer), validity, signature], signature, mail, "docs");
   }
 
   async function postOwner(body, ip) {
@@ -827,6 +961,10 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
         return res.end();
       }
       if (req.method === "GET" && url.pathname === "/gcr/info") return send(200, await info());
+      if (req.method === "GET" && url.pathname === "/gcr/stats") {
+        rpcLimit(ip, 1);
+        return send(200, await getStats(url.searchParams.get("days")));
+      }
       if (req.method === "GET" && url.pathname === "/gcr/status") {
         const t = txs.get(String(url.searchParams.get("hash") || "").toLowerCase()) || txs.get(String(url.searchParams.get("hash") || ""));
         return t ? send(200, t) : send(404, { error: "unknown transaction" });
@@ -865,7 +1003,17 @@ function createRelayer({ provider, wallet, config, sendMail = null, logger = nul
           if (e instanceof Refused) throw e;
           throw new Refused("body is not JSON");
         }
-        const out = url.pathname === "/gcr/document" ? await postDocument(body, ip) : await postOwner(body, ip);
+        let out;
+        try {
+          out = url.pathname === "/gcr/document" ? await postDocument(body, ip) : await postOwner(body, ip);
+        } catch (e) {
+          // A refusal counted for its register (not the per-IP limit: that is not a register's problem).
+          if (e instanceof Refused && e.status !== 429 && body && isAddress(body.registry)) {
+            const n = count(body.registry, "refused");
+            if (n === REFUSALS_ALERT) alertOnce("refusals", body.registry, "many operations refused", `The register ${body.registry} had ${n} operations refused today (the last: ${e.message}). A phone may be revoked, out of date, or repeating a document.`);
+          }
+          throw e;
+        }
         return send(200, out);
       }
       send(404, { error: "not found" });

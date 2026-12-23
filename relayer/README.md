@@ -25,6 +25,7 @@ operation.
 | `GET /gcr/alerts?registry=0x…` | | `{ configured, addresses }`: whether the register's handover alert addresses are set, the addresses masked (`u***@domain`) |
 | `POST /gcr/alerts` | `{ registry, emails, at, signature }` | sets them, from the operator page: `signature` is the factory's owner's (ChainIntegrate's profile, ERC-1271) over "GasTrace: handover alert addresses of register <address>: <emails> (<at>)", `at` within 10 minutes; kept in `alertsFile` |
 | `GET /gcr/profile?address=0x…` | | `{ name }`: the account's public name from its LUKSO profile (LSP3Profile; the JSON from IPFS, accepted only if it matches the hash the profile records), or `null`; kept 10 minutes. The admin page shows it instead of the address |
+| `GET /gcr/stats?days=90` | | The activity (0.3.6, the operator page): `{ relayer, balance, minBalanceWarn, avgDaily, daysLeft, mail, startedAt, since, perRegistryPerDay, pending, days: [{ day, docs, owner, mailSent, mailFailed, failed, refused, lyx, regs: { <register>: {…} } }] }`. Counts only, kept in `statsFile` (default `/var/lib/gcr-relayer/stats.json`, 400 days), from the update that brought it; the same numbers can be read from the relayer's transactions on the explorer |
 | `GET /gcr/status?hash=0x…` | | `{ state: pending/confirmed/failed, blockNumber, mail: none/pending/sent/failed/not_sent }` for the transactions it sent (the last 5,000) |
 
 Version 2 of the contracts (DESIGN.md §6–7). Numbers (the validity's, owner arguments) are decimal strings. `detail.error` names the
@@ -136,6 +137,13 @@ curl -s https://gastrace.chainintegrate.it/gcr/info
 For an owner that uses ChainIntegrate's command-line tools with a key file, set
 `"relayer": "https://gastrace.chainintegrate.it"` in their config file (`gcr-v2.json`): owner operations then go
 through the relayer too.
+
+## Alerts to ChainIntegrate (0.3.6)
+
+Beside the low balance, the relayer e-mails `NOTIFICATION_EMAIL` when an operation could not be sent or
+failed on the network, a document's e-mail did not leave, a register reaches 80% of its daily limit, a
+register has 20 operations refused in a day, or the balance lasts less than 30 days at the last 30 days'
+use: at most once a day for each kind and register (the counts in `statsFile` remember it).
 
 ## The read proxy (`/gcr/rpc`)
 

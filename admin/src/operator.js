@@ -51,6 +51,38 @@ const T = {
     openAdmin: "Pagina admin",
     failed: (m) => `Non riuscito: ${m}`,
     rejected: "Annullato nel wallet.",
+    relayerTitle: "Relayer",
+    relayerUnavailable: "Il relayer non risponde.",
+    relayerAddress: "Indirizzo",
+    copy: "Copia",
+    copied: "Copiato",
+    balance: (min) => `Saldo (avviso sotto ${min})`,
+    days: (n) => `${n} giorni`,
+    autonomy: (avg) => `Autonomia, al consumo degli ultimi 30 giorni (${avg} al giorno)`,
+    ops30: "Operazioni negli ultimi 30 giorni",
+    problems30: "Problemi negli ultimi 30 giorni (operazioni non riuscite, mail non partite)",
+    topUp: "Ricarica il relayer: invia LYX al suo indirizzo dalla UP di ChainIntegrate.",
+    noMail: "Le mail del relayer non sono attive: né i documenti né gli avvisi partono.",
+    pending: (n) => `${n} operazioni in attesa di conferma.`,
+    activity: "Attività degli ultimi 30 giorni",
+    chartLabel: "Operazioni per giorno",
+    dayTitle: (d) => `${d.docs} documenti, ${d.owner} operazioni dei titolari, ${d.failed} non riuscite, ${d.refused} rifiutate, ${d.mailFailed} mail non partite`,
+    keyDocs: "documenti degli autisti",
+    keyOwner: "operazioni dei titolari",
+    keyProblems: "un problema quel giorno",
+    day: "Giorno",
+    colDocs: "Documenti",
+    colOwnerOps: "Titolari",
+    colMails: "Mail",
+    colFailed: "Non riuscite",
+    colRefused: "Rifiutate",
+    colLyx: "Spesa",
+    notSent: (n) => `${n} non partite`,
+    since: (d) => `Conteggi dal ${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}. Gli avvisi per mail (operazioni non riuscite, mail non partite, molti rifiuti, registro vicino al limite, autonomia sotto 30 giorni, saldo basso) arrivano a ChainIntegrate al massimo una volta al giorno per tipo.`,
+    explorer: "Apri nell'explorer",
+    registerActivity: (n) => `Attività di ${n}, ultimi 30 giorni`,
+    noActivity: "Nessuna operazione negli ultimi 30 giorni.",
+    countsOnly: "Solo i conteggi: il contenuto dei documenti è cifrato e ChainIntegrate non lo legge.",
     colStatus: "Stato",
     ready: "Pronto",
     todo: "Da completare",
@@ -107,6 +139,38 @@ const T = {
     openAdmin: "Admin page",
     failed: (m) => `Failed: ${m}`,
     rejected: "Cancelled in the wallet.",
+    relayerTitle: "Relayer",
+    relayerUnavailable: "The relayer does not answer.",
+    relayerAddress: "Address",
+    copy: "Copy",
+    copied: "Copied",
+    balance: (min) => `Balance (alert below ${min})`,
+    days: (n) => `${n} days`,
+    autonomy: (avg) => `Autonomy, at the last 30 days' use (${avg} a day)`,
+    ops30: "Operations in the last 30 days",
+    problems30: "Problems in the last 30 days (operations failed, e-mails not sent)",
+    topUp: "Top the relayer up: send LYX to its address from ChainIntegrate's UP.",
+    noMail: "The relayer's e-mail is off: neither documents nor alerts leave.",
+    pending: (n) => `${n} operations waiting for confirmation.`,
+    activity: "Activity of the last 30 days",
+    chartLabel: "Operations per day",
+    dayTitle: (d) => `${d.docs} documents, ${d.owner} owners' operations, ${d.failed} failed, ${d.refused} refused, ${d.mailFailed} e-mails not sent`,
+    keyDocs: "drivers' documents",
+    keyOwner: "owners' operations",
+    keyProblems: "a problem that day",
+    day: "Day",
+    colDocs: "Documents",
+    colOwnerOps: "Owners",
+    colMails: "E-mails",
+    colFailed: "Failed",
+    colRefused: "Refused",
+    colLyx: "Spent",
+    notSent: (n) => `${n} not sent`,
+    since: (d) => `Counts since ${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}. The e-mail alerts (operations failed, e-mails not sent, many refusals, a register near its limit, autonomy under 30 days, low balance) reach ChainIntegrate at most once a day for each kind.`,
+    explorer: "Open in the explorer",
+    registerActivity: (n) => `Activity of ${n}, last 30 days`,
+    noActivity: "No operations in the last 30 days.",
+    countsOnly: "Counts only: the documents' contents are encrypted and ChainIntegrate does not read them.",
     colStatus: "Status",
     ready: "Ready",
     todo: "To complete",
@@ -233,6 +297,7 @@ async function loadRegisters() {
         getJson(`${RELAYER}/gcr/alerts?registry=${a}`),
       ]);
       const profile = await getJson(`${RELAYER}/gcr/profile?address=${owner}`);
+
       return {
         address: a,
         name: name === "0x" ? "" : new TextDecoder().decode(Uint8Array.from(name.slice(2).match(/../g).map((x) => parseInt(x, 16)))),
@@ -246,7 +311,104 @@ async function loadRegisters() {
       };
     })
   );
+  st.stats = await getJson(`${RELAYER}/gcr/stats?days=90`);
   render();
+}
+
+// ------------------------------------------------------------------------------------------------
+// The relayer (0.3.6): its address and balance, how long the balance lasts, its activity per day; a
+// register's line opens that register's activity (counts only: ChainIntegrate cannot read the documents).
+// ------------------------------------------------------------------------------------------------
+
+const sum = (days, f) => days.reduce((a, d) => a + (Number(d[f]) || 0), 0);
+const lyx = (v) => `${Number(v).toLocaleString(st.lang === "en" ? "en-GB" : "it-IT", { maximumFractionDigits: 4 })} LYX`;
+const dmy = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
+
+/** The last `n` days, with the days without activity as zeros, oldest first. */
+function lastDays(days, n, pick = (d) => d) {
+  const byDay = Object.fromEntries(days.map((d) => [d.day, pick(d)]));
+  const out = [];
+  const d0 = new Date();
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - i);
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    out.push({ day: k, docs: 0, owner: 0, mailSent: 0, mailFailed: 0, failed: 0, refused: 0, lyx: "0", ...(byDay[k] || {}) });
+  }
+  return out;
+}
+
+/** Bars of the operations per day (documents and owner's), a problem day marked. */
+function activityChart(days) {
+  const tx = t();
+  const max = Math.max(1, ...days.map((d) => d.docs + d.owner));
+  return h("div", { class: "act-chart", role: "img", "aria-label": tx.chartLabel },
+    days.map((d) => {
+      const problems = d.failed + d.mailFailed + d.refused;
+      return h("div", { class: "act-col", title: `${dmy(d.day)}: ${tx.dayTitle(d)}` },
+        h("div", { class: "act-bars" }, h("div", { class: "act-bar docs", style: `height:${(100 * d.docs) / max}%` }), h("div", { class: "act-bar owner", style: `height:${(100 * d.owner) / max}%` })),
+        h("div", { class: problems ? "act-flag warn" : "act-flag" }, problems ? "!" : ""),
+        h("div", { class: "act-lbl" }, d.day.slice(8, 10)));
+    }));
+}
+
+function viewRelayer() {
+  const tx = t();
+  const s = st.stats;
+  if (!s) return h("section", { class: "panel" }, h("h2", {}, tx.relayerTitle), h("p", { class: "dim" }, tx.relayerUnavailable));
+  const days = lastDays(s.days, 30);
+  const low = Number(s.balance) < Number(s.minBalanceWarn);
+  const short30 = s.daysLeft !== null && s.daysLeft < 30;
+  const copy = btn(tx.copy, async () => {
+    try {
+      await navigator.clipboard.writeText(s.relayer);
+      copy.textContent = tx.copied;
+    } catch {
+      /* select it instead */
+    }
+  }, "ghost small");
+  return h(
+    "section",
+    { class: "panel relayer" },
+    h("h2", {}, tx.relayerTitle),
+    h("p", {}, `${tx.relayerAddress}: `, h("a", { class: "mono", href: `${EXPLORER}/address/${s.relayer}`, target: "_blank", rel: "noopener" }, s.relayer), " ", copy),
+    h("div", { class: "stats-row" },
+      h("div", { class: low ? "stat warn" : "stat" }, h("div", { class: "n" }, lyx(s.balance)), h("div", { class: "l" }, tx.balance(lyx(s.minBalanceWarn)))),
+      h("div", { class: short30 ? "stat warn" : "stat" }, h("div", { class: "n" }, s.daysLeft === null ? "—" : tx.days(s.daysLeft)), h("div", { class: "l" }, tx.autonomy(lyx(s.avgDaily)))),
+      h("div", { class: "stat" }, h("div", { class: "n" }, String(sum(days, "docs") + sum(days, "owner"))), h("div", { class: "l" }, tx.ops30)),
+      h("div", { class: sum(days, "failed") + sum(days, "mailFailed") ? "stat warn" : "stat" }, h("div", { class: "n" }, String(sum(days, "failed") + sum(days, "mailFailed"))), h("div", { class: "l" }, tx.problems30))),
+    low || short30 ? h("p", { class: "warn" }, tx.topUp) : null,
+    !s.mail ? h("p", { class: "warn" }, tx.noMail) : null,
+    s.pending ? h("p", { class: "dim small" }, tx.pending(s.pending)) : null,
+    h("h3", {}, tx.activity),
+    activityChart(days),
+    h("p", { class: "dim small" }, h("span", { class: "act-key docs" }), ` ${tx.keyDocs}  `, h("span", { class: "act-key owner" }), ` ${tx.keyOwner}  · ! ${tx.keyProblems}`),
+    !days.some((d) => d.docs + d.owner + d.refused + d.failed + d.mailFailed) ? h("p", { class: "dim small" }, tx.noActivity) :
+    h("table", {}, h("thead", {}, h("tr", {}, [tx.day, tx.colDocs, tx.colOwnerOps, tx.colMails, tx.colFailed, tx.colRefused, tx.colLyx].map((x) => h("th", {}, x)))),
+      h("tbody", {}, days.filter((d) => d.docs + d.owner + d.refused + d.failed + d.mailFailed).reverse().slice(0, 14).map((d) => h("tr", {},
+        h("td", {}, dmy(d.day)), h("td", {}, String(d.docs)), h("td", {}, String(d.owner)),
+        h("td", { class: d.mailFailed ? "warn" : "" }, d.mailFailed ? `${d.mailSent} · ${tx.notSent(d.mailFailed)}` : String(d.mailSent)),
+        h("td", { class: d.failed ? "warn" : "" }, String(d.failed)), h("td", { class: d.refused ? "warn" : "" }, String(d.refused)), h("td", {}, lyx(d.lyx)))))),
+    h("p", { class: "dim small" }, tx.since(s.since))
+  );
+}
+
+/** A register's activity (its line clicked). */
+function registerActivity(address) {
+  const tx = t();
+  const s = st.stats;
+  if (!s) return h("p", { class: "dim" }, tx.relayerUnavailable);
+  const a = address.toLowerCase();
+  const days = lastDays(s.days, 30, (d) => ({ day: d.day, ...(d.regs[a] || {}) }));
+  const active = days.filter((d) => d.docs + d.owner + d.refused + d.failed + d.mailFailed);
+  return h("div", { class: "reg-activity" },
+    activityChart(days),
+    active.length
+      ? h("table", {}, h("thead", {}, h("tr", {}, [tx.day, tx.colDocs, tx.colOwnerOps, tx.colMails, tx.colFailed, tx.colRefused, tx.colLyx].map((x) => h("th", {}, x)))),
+          h("tbody", {}, active.reverse().map((d) => h("tr", {}, h("td", {}, dmy(d.day)), h("td", {}, String(d.docs)), h("td", {}, String(d.owner)),
+            h("td", { class: d.mailFailed ? "warn" : "" }, d.mailFailed ? `${d.mailSent} · ${tx.notSent(d.mailFailed)}` : String(d.mailSent)),
+            h("td", { class: d.failed ? "warn" : "" }, String(d.failed)), h("td", { class: d.refused ? "warn" : "" }, String(d.refused)), h("td", {}, lyx(d.lyx))))))
+      : h("p", { class: "dim small" }, tx.noActivity),
+    h("p", { class: "dim small" }, tx.countsOnly));
 }
 
 /** Sets a register's handover alert e-mails: the factory's owner signs a message in its wallet (no cost). */
@@ -371,12 +533,13 @@ function viewRegisters() {
     h("h2", {}, tx.registers),
     h("p", { class: "dim small" }, `${tx.factory}: `, h("a", { href: `${EXPLORER}/address/${CONFIG.factory}`, target: "_blank", rel: "noopener", class: "mono" }, CONFIG.factory)),
     st.registers && st.registers.length
-      ? h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, tx.colName), h("th", {}, tx.colOwner), h("th", {}, tx.colCylinders), h("th", {}, tx.colStatus))),
-          h("tbody", {}, st.registers.map((r) => h("tr", {},
-            h("td", {}, h("a", { href: `${EXPLORER}/address/${r.address}`, target: "_blank", rel: "noopener" }, r.name || short(r.address))),
+      ? h("table", { class: "registers" }, h("thead", {}, h("tr", {}, h("th", {}, tx.colName), h("th", {}, tx.colOwner), h("th", {}, tx.colCylinders), h("th", {}, tx.colStatus))),
+          h("tbody", {}, st.registers.map((r) => [h("tr", {},
+            h("td", {}, btn(`${st.open === r.address ? "▾" : "▸"} ${r.name || short(r.address)}`, () => { st.open = st.open === r.address ? null : r.address; render(); }, "linkish"), " ", h("a", { href: `${EXPLORER}/address/${r.address}`, target: "_blank", rel: "noopener", class: "dim small", title: tx.explorer }, "↗")),
             h("td", { class: r.ownerName ? "" : "mono", title: r.owner }, r.ownerName || short(r.owner)),
             h("td", {}, String(r.cylinders)),
-            statusCell(r)))))
+            statusCell(r)),
+            st.open === r.address ? h("tr", { class: "detail" }, h("td", { colspan: "4" }, h("h3", {}, tx.registerActivity(r.name || short(r.address))), registerActivity(r.address))) : null])))
       : h("p", { class: "dim" }, tx.none)
   );
 }
@@ -402,7 +565,7 @@ function viewResult() {
   const r = st.result;
   return h(
     "section",
-    { class: "panel" },
+    { class: "panel result" },
     h("h2", {}, tx.created),
     h("p", {}, h("b", {}, r.name)),
     h("p", {}, `${tx.address}: `, h("a", { class: "mono", href: `${EXPLORER}/address/${r.address}`, target: "_blank", rel: "noopener" }, r.address)),
@@ -421,7 +584,7 @@ function render() {
   const tx = t();
   document.documentElement.lang = st.lang;
   document.title = tx.title;
-  const main = !st.account ? [viewConnect()] : [st.result ? viewResult() : null, viewForm(), viewRegisters()];
+  const main = !st.account ? [viewConnect()] : [st.result ? viewResult() : null, viewRelayer(), viewForm(), viewRegisters()];
   document.getElementById("app").replaceChildren(
     ...[
       h("header", { class: "top" },
