@@ -422,8 +422,8 @@ Universal Profile.
 - **App: this phone's code** (next release, asked 2026-12-23): the app shows its phone code only during
   the setup, so later nobody can tell which line of the admin page's Phones is which phone. To add: the
   phone's code (groups of four, as at the setup and in the admin page's Phones, without "0x") at the
-  bottom of the home screen, beside the version, with Copy; possibly a name for each phone in the admin
-  page's list.
+  bottom of the home screen, beside the version, with Copy. No name for the phones in the admin page:
+  left out on purpose, so that the register does not link a phone to a driver (review P-01).
 - **App: what happens after the fingerprint** (next release, asked 2026-12-23): after unlocking, the app
   reads the register (lists, settings, documents to send) for a while with nothing on screen, and the
   driver does not understand what is going on. To add: a visible "Opening the data…" with a progress
