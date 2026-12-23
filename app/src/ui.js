@@ -387,7 +387,7 @@ function viewSetup() {
   // 3. authorization by the owner
   if (setup && app.phone) {
     // In groups of four, easier to read aloud or compare; the owner tools accept it with or without spaces.
-    const code = h("code", { class: "phone-code" }, app.phone.slice(2).match(/.{1,4}/g).join(" "));
+    const code = h("code", { class: "phone-code" }, app.phone.slice(2).toLowerCase().match(/.{1,4}/g).join(" "));
     steps.push(
       h(
         "section",
@@ -583,10 +583,10 @@ function viewHome() {
     D.isDemoPhone(store) ? note(tx.demoPhone) : null,
     // This phone's code, as the admin page's Phones lists it (0.3.6): which line is this phone.
     app.phone
-      ? h("p", { class: "version" }, `${tx.phoneCode}: `, h("code", { class: "phone-code small" }, app.phone.slice(2).match(/.{1,4}/g).join(" ")), " ",
+      ? h("p", { class: "version" }, `${tx.phoneCode}: `, h("code", { class: "phone-code small" }, app.phone.slice(2).toLowerCase().match(/.{1,4}/g).join(" ")), " ",
           btn(tx.copy, async (e) => {
             try {
-              await navigator.clipboard.writeText(app.phone.slice(2).match(/.{1,4}/g).join(" "));
+              await navigator.clipboard.writeText(app.phone.slice(2).toLowerCase().match(/.{1,4}/g).join(" "));
               e.target.textContent = tx.copied;
             } catch {
               /* select it instead */

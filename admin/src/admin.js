@@ -102,7 +102,8 @@ function testText(test) {
 }
 const names = () => Object.fromEntries((st.data ? st.data.cps : []).map((c) => [c.id, c.name]));
 const emailList = (s) => String(s || "").split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
-const phoneCodeText = (a) => a.slice(2).match(/.{1,4}/g).join(" ");
+// A phone's code in lower case (0.3.6), as the app shows it: the same characters to compare.
+const phoneCodeText = (a) => a.slice(2).toLowerCase().match(/.{1,4}/g).join(" ");
 /** "DDT 2026/118", never "DDT DDT 2026/118" when the driver typed the word too. */
 const docLabel = (doc) => `${t().docKinds[doc.kind]}${doc.number ? " " + String(doc.number).replace(/^DDT\s*/i, "") : ""}`;
 
@@ -464,6 +465,8 @@ function header() {
       "div",
       { class: "top-actions" },
       st.account ? h("span", { class: "who", title: st.account }, st.accountName || (st.data && st.data.settings && st.data.settings.company) || tx.myAccount) : null,
+      // Refresh with Sign out, not among the tabs (0.3.6): the tabs stay on one line.
+      st.view === "main" && st.data ? btn("↻ " + tx.refresh, () => change(async () => {}), "ghost") : null,
       st.account ? btn(tx.signOut, signOut, "ghost") : null,
       btn(tx.lang, () => {
         st.lang = st.lang === "it" ? "en" : "it";
@@ -651,7 +654,6 @@ function tabs() {
     "nav",
     { class: "tabs" },
     Object.keys(tx.tabs).map((k) => h("button", { type: "button", class: st.tab === k ? "tab on" : "tab", onclick: () => { st.tab = k; st.history = null; st.msg = null; render(); } }, tx.tabs[k])),
-    btn("↻ " + tx.refresh, () => change(async () => {}), "tab ghost refresh")
   );
 }
 
@@ -915,6 +917,8 @@ function viewDocuments() {
             h(
               "table",
               {},
+              // A header (0.3.6): at a phone's width each cylinder is a card, its cells labelled.
+              h("thead", {}, h("tr", {}, [tx.serial, tx.gas, tx.movementCol, tx.condition, tx.warningCol].map((x) => h("th", {}, x)))),
               h("tbody", {}, doc.lines.map((l) => h("tr", {}, h("td", { class: "mono" }, l.serial), h("td", {}, tx.gases[S.gasKey(l)]), h("td", {}, tx.movements[l.movement]), h("td", {}, tx.conditions[l.condition]), h("td", { class: "warn small" }, l.anomaly || ""))))
             )
           );

@@ -180,7 +180,7 @@ async function main() {
   await shot("home");
   // 0.3.6: this phone's code on the home, as the admin page lists it.
   const homeText = await page.locator("#app").innerText();
-  const codeOnHome = homeText.includes(phone.address.slice(2).match(/.{1,4}/g).join(" "));
+  const codeOnHome = homeText.includes(phone.address.slice(2).toLowerCase().match(/.{1,4}/g).join(" "));
   // 0.3.6: Back at the top of the customers' list; Cancel on a document with cylinders asks first.
   await click("Consegna / ritiro");
   const backOnTop = (await page.locator(".titlebar button").innerText()) === "Indietro";

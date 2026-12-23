@@ -219,3 +219,4 @@ button.bar.link:hover .bl { color: var(--accent); text-decoration: underline; }
 .popup button { justify-self: end; }
 button.pw-toggle { margin: -6px 0 10px; }
 @media (max-width: 700px) { table.cards input[type="checkbox"] { width: auto; flex: none; } }
+@media (max-width: 700px) { .top-actions { gap: 6px; } .top-actions button { padding: 6px 10px; font-size: 13px; } .top-actions .who { font-size: 13px; } }
