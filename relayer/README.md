@@ -190,8 +190,8 @@ ls -la /var/lib/gcr-relayer/        # journal.json appears after the first opera
 
 The app asks `/gcr/info` when it is unlocked and when the network returns; when `app.version` is newer
 than its own, it shows "A new version of GasTrace is available" with a Download button that opens the
-APK's link in the browser. An app installed from Google Play (0.3.2 and later) shows no notice: Google Play
-updates it. The relayer reads the announcement from the file named by `appReleaseFile` in
+APK's link in the browser; an app installed from Google Play shows **Aggiorna**, opening its page in the
+Play Store (0.3.5; 0.3.2 to 0.3.4 showed no notice): announce a version once Google Play serves it. The relayer reads the announcement from the file named by `appReleaseFile` in
 `config.json` (`/etc/gcr-relayer/app-release.json`), at every request: updating it needs no restart.
 
 ```bash

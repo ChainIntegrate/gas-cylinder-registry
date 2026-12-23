@@ -68,9 +68,11 @@ Per-token data, each value encrypted (§5):
 | `GCRInfo` | serial, gas, capacity (optional), owner of the cylinder (`supplier`, or a customer or refill plant by id), years between periodic tests (optional, when not the gas's), registered at | a phone once, when it registers the cylinder; afterwards only the owner (a correction) |
 | `GCRState` | location (`depot`, or a customer or refill plant by id), condition (`full`, `empty`, `defective`), lifecycle (`active`, `retired`), last movement, scan time, periodic test (optional: last test and expiry as months `YYYY-MM`, or unreadable) | a phone with each movement; the owner (a correction of the test) |
 
-The **owner** of a cylinder is chosen by the driver when the cylinder is first recorded (ours, the
-document's customer or refill plant, or another refill plant); afterwards only the register's owner
-corrects it. The **periodic test** is in the state, because a phone writes it again when a cylinder
+The **owner** of a cylinder is chosen by the driver when the cylinder is first recorded: ours
+(`supplier`), a refill plant (its id), or other (0.3.5): a customer's, not tracked by name, written as
+the reserved id `OTHER_OWNER` (`0x…01`, `shared/schema.js`) so that earlier readers still accept it (as an
+unknown owner); afterwards only the register's owner corrects it. Cylinders recorded before 0.3.5 as a
+named customer's keep that customer. An "other" cylinder goes to any customer without a warning. The **periodic test** is in the state, because a phone writes it again when a cylinder
 comes back tested: the driver types the month stamped on the cylinder, the last test or the expiry, and
 the other is worked out with the years between tests (the cylinder's own, else the settings' for its
 gas, else 10); "unreadable" when the stamp cannot be read. Each movement carries the last state's test
@@ -368,6 +370,9 @@ Details: [relayer/README.md](relayer/README.md).
   (sample data); the phone is ready at once, its key in the app's storage, no fingerprint. The relayer
   sends that register's e-mails only to its own addresses, with a lower daily limit (`demoRegistries`).
   A copied code opens only that register.
+- **Updates** (0.3.5): when the relayer announces a newer version, the notice's button downloads the
+  APK, or, for an app installed from Google Play (0.3.2 and later), opens GasTrace's page in the Play
+  Store (**Aggiorna**): Google Play's own updates can come days later.
 - **A register no longer in use** (the version 1 demo, or an earlier factory's): at start the app checks
   that its register is the factory's; if not, it says so and offers "Set up again", which erases the
   phone's key and what it kept (0.3.1).
@@ -410,12 +415,6 @@ Universal Profile.
 
 ## 10. Open points
 
-- **Update button for Google Play installs** (next release, asked 2026-12-23): Google Play does not
-  update the app at once on every phone (auto-update depends on the phone's settings, Wi-Fi, charging),
-  and from 0.3.2 an app installed from Google Play shows no update notice. To add: when the relayer
-  announces a newer version, the notice shows **Aggiorna** opening GasTrace's page in the Play Store
-  (`market://details?id=it.chainintegrate.gascylinders`, else the https link); phones with the APK keep
-  the download link. Possibly Google Play's in-app update API instead of the link.
 - **Barcode format** of the real labels: the normalization rules may need adjusting (§4.1).
 - **Refill plant documents**: what accompanies a cylinder sent to and back from refilling.
 - **Registering from a computer** (an office entering a stock count): the register allows it (any

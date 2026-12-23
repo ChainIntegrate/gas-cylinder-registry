@@ -14,6 +14,10 @@ const DOCUMENT_KINDS = ["delivery_note", "stock_count", "refill_note", "correcti
 const DEFAULT_TEST_YEARS = 10;
 
 const HEX20 = /^0x[0-9a-fA-F]{40}$/;
+// A cylinder's owner (`info.owner`): "supplier", a counterparty's id, or OTHER_OWNER (0.3.5): someone
+// else, a customer not tracked by name. A reserved id, so that earlier readers, which accept "supplier"
+// or an id, still read such a cylinder (as an unknown owner) instead of refusing it.
+const OTHER_OWNER = "0x0000000000000000000000000000000000000001";
 const HEX32 = /^0x[0-9a-fA-F]{64}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -290,6 +294,7 @@ function demoCode(registry, fromBlock, phoneKey, password) {
 const isDemoCode = (code) => /^GCRDEMO1:/.test(String(code).trim());
 
 module.exports = {
+  OTHER_OWNER,
   GASES,
   LOCATIONS,
   CONDITIONS,

@@ -205,7 +205,9 @@ async function main() {
   // A new line's selects: gas, owner, test (last or expiry), movement, condition.
   const lines = page.locator(".line");
   await lines.nth(0).locator("select").nth(0).selectOption("nitrogen"); // N2-400, the customer's own
-  await lines.nth(0).locator("select").nth(1).selectOption({ label: "Del cliente (Officina Demo)" });
+  // The owner (0.3.5): ours, a refill plant or other (a customer, not tracked by name).
+  const ownerChoices = await lines.nth(0).locator("select").nth(1).locator("option").allInnerTexts();
+  await lines.nth(0).locator("select").nth(1).selectOption({ label: "Altro (cliente)" });
   await lines.nth(0).locator("select").nth(2).selectOption("unreadable");
   await lines.nth(0).locator("select").nth(3).selectOption("collection");
   await page.locator(".line").nth(0).locator("select").nth(4).selectOption("empty");
@@ -291,13 +293,13 @@ async function main() {
   await see("È disponibile una nuova versione di GasTrace (9.9.9)");
   const updateLink = await page.getByText("Scarica", { exact: true }).getAttribute("href");
   await shot("update");
-  // Installed from Google Play: Google Play updates it, no notice.
+  // Installed from Google Play (0.3.5): the notice's button opens the Play Store's page.
   installer = "com.android.vending";
   await page.reload();
   await see("Sblocca con impronta o PIN");
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await page.waitForTimeout(1500);
-  const noticeFromPlay = await page.getByText("È disponibile una nuova versione").count();
+  await see("È disponibile una nuova versione di GasTrace (9.9.9)");
+  const playLink = await page.getByText("Aggiorna", { exact: true }).getAttribute("href");
   installer = null;
   await click("Sblocca con impronta o PIN");
   await see("Consegna / ritiro");
@@ -391,7 +393,7 @@ async function main() {
   const mail = mails[0]; // the delivery note of step 3
   const checks = [
     ["update notice links the release", updateLink === NEWER.url],
-    ["no update notice when installed from Google Play", noticeFromPlay === 0],
+    ["installed from Google Play: the notice's Aggiorna opens the Play Store", playLink === "https://play.google.com/store/apps/details?id=it.chainintegrate.gascylinders"],
     ["nothing readable stored on the phone (A09)", stored.length > 0 && !/Officina|example\.com|AR-300/.test(stored) && /gcrv1:/.test(stored)],
     ["locked after 10 minutes unused (A09)", /Sblocca/.test(lockedText) && !/Consegna \/ ritiro/.test(lockedText)],
     ["a revoked phone erases its key and data (A09)", removedOnRevoke && afterWipe.length === 0],
@@ -402,7 +404,8 @@ async function main() {
     ["the customers' search: by code, the depot always offered (0.3.4)", JSON.stringify(shownAfterSearch) === JSON.stringify(["Deposito", "Cliente Importato 5 · D-105"]) && noMatchShown],
     ["one e-mail per document (steps 3, 3b and the two refill notes)", mailsBeforeDemo === 4 && /2026\/119/.test(mails[1].subject) && /R-2/.test(mails[3].subject)],
     ["a cylinder back tested: the new test in its state", testedState && testedState.test && testedState.test.last === "2026-11"],
-    ["a new cylinder's owner and test, as chosen", n2Info && n2Info.owner !== "supplier" && n2State && n2State.test && n2State.test.unreadable === true && ar301State && ar301State.test.due === "2033-09"],
+    ["a new cylinder's owner: ours, a refill plant or other (0.3.5)", JSON.stringify(ownerChoices) === JSON.stringify(["Nostra", "Del centro di ricarica (Centro Ricarica Nord)", "Altro (cliente)"])],
+    ["a new cylinder's owner and test, as chosen", n2Info && n2Info.owner === S.OTHER_OWNER && n2State && n2State.test && n2State.test.unreadable === true && ar301State && ar301State.test.due === "2033-09"],
     ["a refused document made again from the current state (A12)", /Consegna/.test(redoneText) && /AR-300/.test(redoneText)],
     ["recipients", mail && mail.to === "demo@example.com, ufficio@example.com, titolare@example.com"],
     ["summary in the e-mail", mail && mail.text.includes("Consegna: 2 Argon") && /Ritiro: (?=.*1 Azoto)(?=.*1 Argon)(?=.*1 CO₂)/.test(mail.text)],

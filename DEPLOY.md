@@ -326,7 +326,7 @@ sudo git log -1 --format="%h %s"                  # the clone belongs to root: g
 The page is served from the clone (`admin/www`) with `Cache-Control: no-cache`: a pull is enough.
 
 After an app release (its build attached the APK and the `.aab`): upload the `.aab` to the Play Console's
-testing track (phones installed from Google Play are updated by it); for phones with the APK, write the
-version and the APK link in `/etc/gcr-relayer/app-release.json` ([relayer/README.md](relayer/README.md#announce-a-new-app-release)).
+testing track, then write the version and the APK link in `/etc/gcr-relayer/app-release.json` (from
+0.3.5 every phone shows the notice: those from Google Play open the Play Store, the others download the APK) ([relayer/README.md](relayer/README.md#announce-a-new-app-release)).
 The first time, also add `"appReleaseFile": "/etc/gcr-relayer/app-release.json"` to
 `/etc/gcr-relayer/config.json` and restart the relayer.

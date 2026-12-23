@@ -190,7 +190,8 @@ function propose(cyl, counterparty, kind, names = {}, types = {}, now = Math.flo
     return { movement: "collection", condition: "empty", anomaly: anomaly || { code: "at_other", name: nameOf(st.location.id) } };
   }
   if (!anomaly && st && st.location.type === "refill") anomaly = { code: "at_refill", name: nameOf(st.location.id) };
-  if (!anomaly && cyl.info && cyl.info.owner !== "supplier" && cyl.info.owner !== counterparty.id.toLowerCase() && types[cyl.info.owner] !== "refill") {
+  // A customer's cylinder not tracked by name (S.OTHER_OWNER) goes to any customer without a warning.
+  if (!anomaly && cyl.info && cyl.info.owner !== "supplier" && cyl.info.owner !== S.OTHER_OWNER && cyl.info.owner !== counterparty.id.toLowerCase() && types[cyl.info.owner] !== "refill") {
     anomaly = { code: "owned_by_other", name: nameOf(cyl.info.owner) };
   }
   if (!anomaly && st && S.testStatus(st.test, now) === "expired") anomaly = { code: "test_expired", name: monthText(st.test.due) };

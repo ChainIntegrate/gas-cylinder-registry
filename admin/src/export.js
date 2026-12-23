@@ -5,6 +5,8 @@
 // ";" in Italian, as Excel expects with Italian settings, "," in English. UTF-8 with a byte order mark,
 // so Excel shows accented letters right.
 
+const { OTHER_OWNER } = require("../../shared/schema");
+
 const ZERO32 = "0x" + "0".repeat(64);
 
 /**
@@ -60,7 +62,7 @@ function exportFiles(data, tx, lang, day) {
         c.info.serial,
         tx.gases[c.info.gas],
         c.info.capacityL || "",
-        c.info.owner === "supplier" ? tx.supplier : cpName(c.info.owner),
+        c.info.owner === "supplier" ? tx.supplier : c.info.owner === OTHER_OWNER ? tx.otherOwner : cpName(c.info.owner),
         where(c.state),
         c.state ? tx.conditions[c.state.condition] : "",
         ...testCells(c.state && c.state.test),

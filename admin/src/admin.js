@@ -89,7 +89,7 @@ const fmtTime = (ms) => new Date(ms).toLocaleTimeString(st.lang === "en" ? "en-G
 const fmtDate = (sec) => new Date(sec * 1000).toLocaleString(st.lang === "en" ? "en-GB" : "it-IT", { dateStyle: "short", timeStyle: "short" });
 // Who a document was for: the name it was made with (review A21), else the counterparty's current one.
 const docWho = (doc) => (doc.kind === "correction" ? doc.reason : doc.counterpartyName || names()[doc.counterparty] || "—");
-const ownerText = (owner) => (owner === "supplier" ? t().supplier : names()[owner] || "?");
+const ownerText = (owner) => (owner === "supplier" ? t().supplier : owner === S.OTHER_OWNER ? t().otherOwner : names()[owner] || "?");
 const nowSec = () => Math.floor(Date.now() / 1000);
 /** "2034-03" -> "03/2034". */
 const monthText = (ym) => (ym ? `${ym.slice(5, 7)}/${ym.slice(0, 4)}` : "—");
@@ -801,46 +801,28 @@ function correctionText(l) {
 
 /** The owner corrects a registered cylinder (review A06): a correction document with its reason. */
 /**
- * Who owns a cylinder, in two steps: ours, a customer or a refill plant; then, for a customer, the
- * customers by letter with a search (hundreds after an import), for a refill plant the plants.
- * Returns { el, value() }: value() is "supplier", a counterparty id, or "" when none is chosen yet.
+ * Who owns a cylinder, in two steps (0.3.5): ours, a refill plant or other (a customer, not tracked by
+ * name); for a refill plant, then which one. A cylinder recorded earlier as a named customer's keeps that
+ * choice too. Returns { el, value() }: "supplier", S.OTHER_OWNER, a counterparty id, or "" when no plant
+ * is chosen yet.
  */
 function ownerPicker(current) {
   const tx = t();
   const cps = st.data.cps.filter((x) => !x.archived || x.id === current);
   const cur = cps.find((x) => x.id === current);
-  let kind = current === "supplier" ? "supplier" : cur ? cur.type : "supplier";
-  const kindSel = h("select", { "aria-label": tx.ownerKind }, [["supplier", tx.ownerOurs], ["customer", tx.ownerCustomer], ["refill", tx.ownerRefill]].map(([v, n]) => h("option", { value: v, selected: v === kind }, n)));
+  const kinds = [["supplier", tx.ownerOurs], ["refill", tx.ownerRefill], ["other", tx.otherOwnerKind]];
+  if (cur && cur.type === "customer") kinds.push(["named", tx.ownerNamedCustomer(cur.name)]);
+  let kind = current === "supplier" ? "supplier" : current === S.OTHER_OWNER ? "other" : cur ? (cur.type === "refill" ? "refill" : "named") : "supplier";
+  const kindSel = h("select", { "aria-label": tx.ownerKind }, kinds.map(([v, n]) => h("option", { value: v, selected: v === kind }, n)));
   const sub = h("div", { class: "owner-sub" });
-  let pick = null; // the second step's select
+  let pick = null; // the refill plants' select
   const draw = () => {
     sub.replaceChildren();
     pick = null;
-    if (kind === "supplier") return;
-    const list = cps.filter((x) => x.type === kind);
-    if (!list.length) return sub.append(h("p", { class: "dim small" }, kind === "customer" ? tx.noCustomers : tx.noRefill));
-    pick = h("select", { size: String(Math.min(10, list.length + byLetter(list).length)), "aria-label": kind === "customer" ? tx.chooseCustomerOwner : tx.chooseRefillOwner },
-      byLetter(list).map(([l, xs]) => h("optgroup", { label: l }, xs.map((x) => h("option", { value: x.id, selected: x.id === current }, x.code ? `${x.name} · ${x.code}` : x.name)))));
-    if (list.length > 10) {
-      const q = h("input", {
-        type: "search",
-        class: "search",
-        placeholder: tx.searchCp,
-        oninput: () => {
-          const s = q.value.trim().toLowerCase();
-          for (const g of pick.querySelectorAll("optgroup")) {
-            let any = false;
-            for (const o of g.querySelectorAll("option")) {
-              const x = list.find((y) => y.id === o.value);
-              o.hidden = !!s && !cpSearchText(x).includes(s);
-              any = any || !o.hidden;
-            }
-            g.hidden = !any;
-          }
-        },
-      });
-      sub.append(q);
-    }
+    if (kind !== "refill") return;
+    const list = cps.filter((x) => x.type === "refill");
+    if (!list.length) return sub.append(h("p", { class: "dim small" }, tx.noRefill));
+    pick = h("select", { "aria-label": tx.chooseRefillOwner }, h("option", { value: "" }, "—"), list.map((x) => h("option", { value: x.id, selected: x.id === current }, x.name)));
     sub.append(pick);
   };
   kindSel.addEventListener("change", () => {
@@ -848,7 +830,8 @@ function ownerPicker(current) {
     draw();
   });
   draw();
-  return { el: h("div", { class: "owner-picker" }, kindSel, sub), value: () => (kind === "supplier" ? "supplier" : pick && pick.value ? pick.value : "") };
+  const value = () => (kind === "supplier" ? "supplier" : kind === "other" ? S.OTHER_OWNER : kind === "named" ? cur.id : pick && pick.value ? pick.value : "");
+  return { el: h("div", { class: "owner-picker" }, kindSel, sub), value };
 }
 
 function correctForm(c) {

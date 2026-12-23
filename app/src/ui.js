@@ -175,16 +175,20 @@ function viewStale() {
   ];
 }
 
-/** Asks the relayer for the latest released app; a newer one shows a notice with its download link. */
+// GasTrace's page in the Play Store: Android opens it in the Play Store app.
+const PLAY_URL = "https://play.google.com/store/apps/details?id=it.chainintegrate.gascylinders";
+
+/**
+ * Asks the relayer for the latest released app; a newer one shows a notice. Installed from Google Play
+ * (0.3.5): its button opens the Play Store's page (Google Play's own updates can come days later);
+ * otherwise it downloads the release's APK.
+ */
 async function checkUpdate() {
-  // Installed from Google Play: Google Play updates it, and the app may not update itself otherwise.
-  if (app.native && app.native.installer) {
-    const by = await app.native.installer().catch(() => null);
-    if (by === "com.android.vending") return;
-  }
+  let fromPlay = false;
+  if (app.native && app.native.installer) fromPlay = (await app.native.installer().catch(() => null)) === "com.android.vending";
   const r = await L.newerRelease(CONFIG.relayer, APP_VERSION);
   if (r && (!app.update || app.update.version !== r.version)) {
-    app.update = r;
+    app.update = fromPlay ? { ...r, url: PLAY_URL, play: true } : r;
     render();
   }
 }
@@ -752,14 +756,21 @@ function lineTest(l) {
   return { test: S.completeTest({ [l.testMode]: l.testMonth }, years), testChanged: true };
 }
 
-/** Who may own a new cylinder in this document: us, the document's counterparty, a refill plant. */
+/**
+ * Who may own a new cylinder (0.3.5): us, a refill plant (each), or someone else ("other": a customer,
+ * not tracked by name). The document's refill plant first.
+ */
 function ownerOptions(d) {
   const tx = t();
   const out = [["supplier", tx.ownerOurs]];
-  if (d.cp.type !== "depot") out.push([d.cp.id, d.cp.type === "refill" ? tx.ownerRefill(d.cp.name) : tx.ownerCustomer(d.cp.name)]);
-  for (const c of app.cps) if (c.type === "refill" && !c.archived && c.id !== d.cp.id) out.push([c.id, tx.ownerRefill(c.name)]);
+  const plants = app.cps.filter((c) => c.type === "refill" && !c.archived).sort((a, b) => (b.id === d.cp.id) - (a.id === d.cp.id));
+  for (const c of plants) out.push([c.id, tx.ownerRefill(c.name)]);
+  out.push([S.OTHER_OWNER, tx.ownerOther]);
   return out;
 }
+
+/** A cylinder's owner in words. */
+const ownerWords = (owner) => (owner === "supplier" ? t().ownerOurs : owner === S.OTHER_OWNER ? t().ownerOther : names()[owner] || "?");
 
 /** The periodic test's fields: last test or expiry, the month, or unreadable. */
 function testFields(l) {
@@ -1019,7 +1030,7 @@ function viewCheck() {
           c.known
             ? [
                 h("p", {}, `${tx.gas}: ${tx.gases[c.info.gas]}${c.info.capacityL ? ` · ${c.info.capacityL} l` : ""}`),
-                h("p", {}, `${tx.ownerLabel}: ${c.info.owner === "supplier" ? tx.ownerOurs : names()[c.info.owner] || "?"}`),
+                h("p", {}, `${tx.ownerLabel}: ${ownerWords(c.info.owner)}`),
                 c.state ? h("p", {}, `${locationText(c.state)} · ${tx.conditions[c.state.condition]}`) : null,
                 c.state ? h("p", {}, testText(c.state.test)) : null,
                 c.state
@@ -1071,7 +1082,7 @@ function render() {
     app.online ? null : h("p", { class: "banner" }, tx.offline),
     app.update
       ? h("div", { class: "update" }, h("span", {}, tx.updateAvailable(app.update.version)),
-          h("a", { class: "button primary", href: app.update.url, target: "_blank", rel: "noopener" }, tx.updateDownload))
+          h("a", { class: "button primary", href: app.update.url, target: "_blank", rel: "noopener" }, app.update.play ? tx.updatePlay : tx.updateDownload))
       : null,
     app.msg ? h("p", { class: "msg " + app.msg.cls }, app.msg.text) : null,
     h("main", {}, (views[app.view] || views.loading)()),

@@ -9,7 +9,7 @@ at the top right. It speaks plain words only: cylinders, delivery notes, custome
   type the delivery note number, send. For each cylinder the app reads its last state and proposes the
   movement: a cylinder at the depot or never seen is a delivery (full); a cylinder at this customer is a
   collection (empty by default; full or defective can be chosen). A new cylinder asks for its gas, who
-  owns it (ours, the document's customer or refill plant, another refill plant) and its periodic test
+  owns it (ours, a refill plant, or other: a customer's, not tracked by name, from 0.3.5) and its periodic test
   (the last test or the expiry, as stamped, or unreadable). Warnings (a cylinder recorded at another
   customer, at a refill plant, retired, another customer's own cylinder, an expired test) must be
   confirmed before sending, and are listed in the e-mail.
@@ -150,8 +150,8 @@ the phones with an older version then show "È disponibile una nuova versione di
 old one (the same steps as the first install: open the downloaded file, allow the install). The data on
 the phone (its key, the unlocked register, documents waiting to be sent) stays. The notice appears from
 version 0.2.1 on: a phone with 0.2.0 is updated by hand once. A phone that installed the app from Google
-Play (0.3.2 and later) shows no notice: upload the release's `.aab` to the Play Console and Google Play
-updates it.
+Play shows the notice too from 0.3.5, with **Aggiorna** opening GasTrace's page in the Play Store (0.3.2 to
+0.3.4 showed none): upload the release's `.aab` to the Play Console first, then announce the version.
 
 ## Files
 

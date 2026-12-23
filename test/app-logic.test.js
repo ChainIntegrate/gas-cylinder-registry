@@ -312,6 +312,20 @@ describe("app logic", function () {
     expect((await scan("HE-900", depot, "stock_count")).anomaly).to.equal(null);
   });
 
+  it("records a cylinder owned by someone else, not tracked by name, and delivers it anywhere without a warning (0.3.5)", async function () {
+    const l = await scan("AR-777", customerB, "delivery_note");
+    const { item } = await record({ counterparty: customerB, kind: "delivery_note", number: "DDT OTHER-1", lines: [{ ...l, owner: S.OTHER_OWNER }] });
+    expect(item.done).to.equal(true);
+    const c = await reg.readCylinder("AR-777");
+    expect(c.info.owner).to.equal(S.OTHER_OWNER);
+    // Collected from customer B, then delivered to customer A: no "owned by another customer".
+    const back = await scan("AR-777", customerB, "delivery_note");
+    await record({ counterparty: customerB, kind: "delivery_note", number: "DDT OTHER-2", lines: [back] });
+    expect((await scan("AR-777", customerA, "delivery_note")).anomaly).to.equal(null);
+    // An earlier reader accepts it as an id: the reserved one, never a counterparty's.
+    expect(S.validateInfo({ ...c.info }).owner).to.equal(S.OTHER_OWNER);
+  });
+
   it("tells documents apart by kind and year, stock counts by a random part (review A10)", async function () {
     const lines = [await scan("ID-1", customerA, "delivery_note")];
     const id = async (kind, number, when) => (await A.buildDocument({ registry: reg, operator: phone.address, counterparty: customerA, kind, number, lines: kind === "stock_count" ? [{ ...lines[0], movement: "stock_count" }] : lines, now: when })).docId;

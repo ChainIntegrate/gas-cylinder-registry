@@ -357,11 +357,11 @@ async function main() {
 
   // The owner corrects AR-100 (review A06): owned by the customer, tested in May 2024, with a reason.
   await click("Correggi");
-  // The owner in two steps (0.3.4): "A customer", then the customer, found by the search.
-  await page.getByLabel("Di chi è").selectOption("customer");
-  await page.locator(".owner-picker input[type=search]").fill("officina");
-  const ownerOptionsShown = await page.locator('.owner-picker select[aria-label="Scegli il cliente"] option:not([hidden])').allInnerTexts();
-  await page.getByLabel("Scegli il cliente").selectOption({ label: "Officina Demo" });
+  // The owner (0.3.5): ours, a refill plant (then which one) or other (a customer, not tracked by name).
+  const ownerKinds = await page.getByLabel("Di chi è").locator("option").allInnerTexts();
+  await page.getByLabel("Di chi è").selectOption("refill");
+  const plantsShown = await page.getByLabel("Scegli il centro di ricarica").locator("option").allInnerTexts();
+  await page.getByLabel("Di chi è").selectOption("other");
   await page.locator(".form select").filter({ has: page.locator('option[value="last"]') }).selectOption("last");
   await page.locator('.form input[type="month"]').fill("2024-05");
   await page.getByLabel("Motivo").fill("bombola del cliente, collaudo letto male");
@@ -371,7 +371,7 @@ async function main() {
   await see("Correzione registrata");
   await see("bombola del cliente, collaudo letto male");
   const corrected = await reg.readCylinder("AR-100");
-  const correctedOk = corrected.info.owner === demo.id && corrected.state.test.last === "2024-05" && corrected.state.test.due === "2034-05";
+  const correctedOk = corrected.info.owner === S.OTHER_OWNER && corrected.state.test.last === "2024-05" && corrected.state.test.due === "2034-05";
   await shot("history-corrected");
 
   // The periodic test filter: only AR-300 has an expired test.
@@ -503,7 +503,7 @@ async function main() {
     ["history shows stock count then collection", /Giacenza[\s\S]*Ritiro/.test(historyText)],
     ["the owner corrects a cylinder: owner and test, the reason in its history (A06)", correctedOk],
     ["the customers by letter: the letters first, a letter opens its customers (0.3.4)", lettersOnly && letterOpened],
-    ["the owner in two steps: a customer, found by the search (0.3.4)", JSON.stringify(ownerOptionsShown) === JSON.stringify(["Officina Demo"])],
+    ["the owner: ours, a refill plant (then which one) or other (0.3.5)", JSON.stringify(ownerKinds) === JSON.stringify(["Nostra", "Di un centro di ricarica", "Altro (cliente)"]) && JSON.stringify(plantsShown) === JSON.stringify(["—", "Centro Ricarica Nord"])],
     ["the periodic test filter shows the expired cylinder only", expiredRows.length === 1 && /AR-300/.test(expiredRows[0])],
     ["a change made meanwhile from another computer is noticed, not overwritten", /altro computer/.test(conflictText) && !/Nome da questo computer/.test(conflictText)],
     ["a handover started and cancelled from the page", handoverOk],
