@@ -419,6 +419,11 @@ Universal Profile.
 - **App: the Back button of the customers' list** (next release, asked 2026-12-23): in "Choose the
   customer" it comes after every customer's button, so with hundreds it is far down the screen. To move:
   at the top, next to the title (and the search).
+- **App: this phone's code** (next release, asked 2026-12-23): the app shows its phone code only during
+  the setup, so later nobody can tell which line of the admin page's Phones is which phone. To add: the
+  phone's code (groups of four, as at the setup and in the admin page's Phones, without "0x") at the
+  bottom of the home screen, beside the version, with Copy; possibly a name for each phone in the admin
+  page's list.
 - **App: what happens after the fingerprint** (next release, asked 2026-12-23): after unlocking, the app
   reads the register (lists, settings, documents to send) for a while with nothing on screen, and the
   driver does not understand what is going on. To add: a visible "Opening the data…" with a progress
