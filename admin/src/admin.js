@@ -654,8 +654,29 @@ function tabs() {
   );
 }
 
-function stat(label, n, cls = "") {
-  return h("div", { class: "stat " + cls }, h("div", { class: "n" }, String(n)), h("div", { class: "l" }, label));
+/** A tile of the overview; with `filter`, a click opens the cylinders with that filter (0.3.6). */
+function stat(label, n, cls = "", filter = null) {
+  const inner = [h("div", { class: "n" }, String(n)), h("div", { class: "l" }, label)];
+  if (!filter) return h("div", { class: "stat " + cls }, inner);
+  return h("button", { type: "button", class: "stat link " + cls, title: t().showCylinders, onclick: () => openCylinders(filter) }, inner);
+}
+
+/** The cylinders' page with a filter: "all", a place, "defective", a periodic test's state, or "gas:<key>". */
+function openCylinders(filter) {
+  Object.assign(st, { tab: "cylinders", filter, search: "", history: null, correcting: null, msg: null });
+  render();
+  window.scrollTo(0, 0);
+}
+
+/** Whether a cylinder passes the cylinders' filter. */
+function passesFilter(c, filter, now) {
+  if (filter === "all") return true;
+  if (filter.startsWith("gas:")) return S.gasKey(c.info) === filter.slice(4);
+  const s = c.state;
+  if (!s || s.lifecycle === "retired") return false;
+  if (filter === "depot" || filter === "customer" || filter === "refill") return s.location.type === filter;
+  if (filter === "defective") return s.condition === "defective";
+  return S.testStatus(s.test, now) === filter;
 }
 
 function docRow(d) {
@@ -681,13 +702,13 @@ function viewOverview() {
     h(
       "div",
       { class: "stats" },
-      stat(tx.total, ov.total, "main"),
-      stat(tx.atDepot, ov.depot),
-      stat(tx.atCustomers, ov.customer),
-      stat(tx.atRefill, ov.refill),
-      stat(tx.defective, ov.defective, ov.defective ? "warn" : ""),
-      stat(tx.testExpiredN, ov.testExpired, ov.testExpired ? "warn" : ""),
-      stat(tx.testSoonN, ov.testSoon, ov.testSoon ? "warn" : "")
+      stat(tx.total, ov.total, "main", "all"),
+      stat(tx.atDepot, ov.depot, "", "depot"),
+      stat(tx.atCustomers, ov.customer, "", "customer"),
+      stat(tx.atRefill, ov.refill, "", "refill"),
+      stat(tx.defective, ov.defective, ov.defective ? "warn" : "", "defective"),
+      stat(tx.testExpiredN, ov.testExpired, ov.testExpired ? "warn" : "", "expired"),
+      stat(tx.testSoonN, ov.testSoon, ov.testSoon ? "warn" : "", "soon")
     ),
     h(
       "section",
@@ -695,7 +716,7 @@ function viewOverview() {
       h("h2", {}, tx.byGas),
       Object.keys(ov.byGas).length
         ? h("div", { class: "bars" }, Object.entries(ov.byGas).sort((a, b) => b[1] - a[1]).map(([g, n]) =>
-            h("div", { class: "bar" }, h("span", { class: "bl" }, tx.gases[g]), h("span", { class: "bt" }, h("span", { class: "bf", style: `width:${Math.max(4, (100 * n) / ov.total)}%` })), h("span", { class: "bn" }, String(n)))
+            h("button", { type: "button", class: "bar link", title: tx.showCylinders, onclick: () => openCylinders(`gas:${g}`) }, h("span", { class: "bl" }, tx.gases[g]), h("span", { class: "bt" }, h("span", { class: "bf", style: `width:${Math.max(4, (100 * n) / ov.total)}%` })), h("span", { class: "bn" }, String(n)))
           ))
         : h("p", { class: "dim" }, tx.noCylinders)
     ),
@@ -748,10 +769,11 @@ function viewCylinders() {
   }
   const q = st.search.trim().toLowerCase();
   const now = nowSec();
-  const byFilter = (c) => st.filter === "all" || (c.state && c.state.lifecycle !== "retired" && S.testStatus(c.state.test, now) === st.filter);
+  const byFilter = (c) => passesFilter(c, st.filter, now);
   const list = st.data.cyls.filter((c) => byFilter(c) && (!q || [c.info.serial, tx.gases[S.gasKey(c.info)], locationText(c.state), ownerText(c.info.owner)].join(" ").toLowerCase().includes(q)));
   const filter = h("select", { class: "filter", onchange: (e) => { st.filter = e.target.value; render(); } },
-    [["all", tx.filterAll], ["expired", tx.filterExpired], ["soon", tx.filterSoon], ["unknown", tx.filterUnknown]].map(([v, n]) => h("option", { value: v, selected: v === st.filter }, n)));
+    [["all", tx.filterAll], ["depot", tx.atDepot], ["customer", tx.atCustomers], ["refill", tx.atRefill], ["defective", tx.defective], ["expired", tx.filterExpired], ["soon", tx.filterSoon], ["unknown", tx.filterUnknown],
+      ...Object.keys(st.data.ov.byGas).sort().map((g) => [`gas:${g}`, `${tx.gas}: ${tx.gases[g]}`])].map(([v, n]) => h("option", { value: v, selected: v === st.filter }, n)));
   const search = h("input", { type: "search", placeholder: tx.search, value: st.search, oninput: (e) => {
     st.search = e.target.value;
     render();
@@ -762,7 +784,7 @@ function viewCylinders() {
   return h(
     "section",
     { class: "panel" },
-    h("div", { class: "row" }, search, filter),
+    h("div", { class: "row" }, search, filter, st.filter !== "all" ? h("span", { class: "dim small" }, t().shownOf(list.length, st.data.cyls.length)) : null),
     st.data.cyls.length
       ? h(
           "table",

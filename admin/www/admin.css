@@ -188,3 +188,10 @@ fieldset.deposit legend { color: var(--accent); font-weight: 700; font-size: 13p
 .dep-table tr.detail td { background: var(--field); }
 label.check { display: flex; gap: 6px; align-items: center; }
 .deposits label.check { align-self: center; white-space: nowrap; margin: 18px 0 0; }
+
+/* The overview's tiles and gas bars open the cylinders with their filter (0.3.6). */
+button.stat.link { text-align: left; cursor: pointer; font: inherit; color: inherit; width: 100%; }
+button.stat.link:hover, button.stat.link:focus-visible { border-color: var(--accent); outline: none; }
+button.stat.link.main { color: #fff; }
+button.bar.link { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; }
+button.bar.link:hover .bl { color: var(--accent); text-decoration: underline; }

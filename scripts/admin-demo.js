@@ -264,7 +264,7 @@ async function main() {
   await page.getByLabel("Email dell'azienda (separate da virgola)").fill("ufficio@example.com, magazzino@example.com");
   await click("Salva");
   await done();
-  await click("Clienti");
+  await click("Clienti / Centri di ricarica");
   for (const [name, email] of [["Officina Demo", "demo@example.com"], ["Carpenteria Rossi", ""]]) {
     await click("+ Aggiungi cliente");
     await page.getByLabel("Nome", { exact: true }).fill(name);
@@ -347,6 +347,15 @@ async function main() {
   await see("DDT 2026/118");
   await shot("overview");
   const stats = await page.locator(".stat .n").allInnerTexts();
+  // The overview's tiles open the cylinders with their filter (0.3.6): at the customers, then a gas.
+  await page.locator("button.stat", { hasText: "Presso i clienti" }).click();
+  await see("4 di 6");
+  const tileFilter = await page.locator("select.filter").inputValue();
+  const tileRows = await page.locator("table.click tbody tr").count();
+  await click("Panoramica");
+  await page.locator("button.bar", { hasText: "Azoto" }).click();
+  const gasRows = await page.locator("table.click tbody tr").allInnerTexts();
+  await page.locator("select.filter").selectOption("all");
   await click("Bombole");
   await see("AR-300");
   await shot("cylinders");
@@ -407,7 +416,7 @@ async function main() {
 
   // Deposits (0.3.6): Officina Demo on the monthly plan at 3 euro; the month's deposits, marked as
   // invoiced with an invoice number, then the mark undone.
-  await click("Clienti");
+  await click("Clienti / Centri di ricarica");
   await click("O");
   await page.locator(".item", { hasText: "Officina Demo" }).getByRole("button", { name: "Modifica", exact: true }).click();
   await page.locator("fieldset.deposit select").selectOption("monthly");
@@ -448,7 +457,7 @@ async function main() {
 
   // Several admin computers: a customer changed from another computer while this page edits it.
   page.on("dialog", (d) => d.accept());
-  await click("Clienti");
+  await click("Clienti / Centri di ricarica");
   // A long list opens on its letters (0.3.4): only the letters at first, a letter opens its customers.
   const lettersOnly = (await page.locator(".letter-group:visible").count()) === 0 && (await page.locator("button.letter").allInnerTexts()).join("") === "CO";
   await click("C");
@@ -541,6 +550,7 @@ async function main() {
     ["history shows stock count then collection", /Giacenza[\s\S]*Ritiro/.test(historyText)],
     ["the owner corrects a cylinder: owner and test, the reason in its history (A06)", correctedOk],
     ["the customers by letter: the letters first, a letter opens its customers (0.3.4)", lettersOnly && letterOpened],
+    ["the overview's tiles open the cylinders filtered: at the customers, a gas (0.3.6)", tileFilter === "customer" && tileRows === 4 && gasRows.length === 1 && /N2-400/.test(gasRows[0])],
     ["deposits: the customer's plan, the month's amount, marked as invoiced with its number, undone (0.3.6)", /Mensile · 3,00/.test(depSummary) && /€/.test(depSummary) && afterMark.deposit.plan === "monthly" && afterMark.billing && afterMark.billing.number === "F 2026/1" && /fatturato fino al .*F 2026\/1/.test(markedRow) && afterUndo.billing === undefined],
     ["the stock at a customer on a date: shown and downloaded; none before the documents (0.3.5)", /4 bombole alle/.test(stockToday) && /^gastrace-giacenze-officina-demo-\d{4}-\d\d-\d\d\.csv$/.test(stockFile.name) && stockFile.rows.length === 5 && stockFile.rows.slice(1).every((r) => r.startsWith("Officina Demo;"))],
     ["the owner: ours, a refill plant (then which one) or other (0.3.5)", JSON.stringify(ownerKinds) === JSON.stringify(["Nostra", "Di un centro di ricarica", "Altro (cliente)"]) && JSON.stringify(plantsShown) === JSON.stringify(["—", "Centro Ricarica Nord"])],
