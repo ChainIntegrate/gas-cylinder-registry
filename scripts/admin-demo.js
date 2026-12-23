@@ -357,8 +357,12 @@ async function main() {
 
   // The owner corrects AR-100 (review A06): owned by the customer, tested in May 2024, with a reason.
   await click("Correggi");
-  await page.locator(".form select").nth(1).selectOption({ label: "Officina Demo" });
-  await page.locator(".form select").nth(2).selectOption("last");
+  // The owner in two steps (0.3.4): "A customer", then the customer, found by the search.
+  await page.getByLabel("Di chi è").selectOption("customer");
+  await page.locator(".owner-picker input[type=search]").fill("officina");
+  const ownerOptionsShown = await page.locator('.owner-picker select[aria-label="Scegli il cliente"] option:not([hidden])').allInnerTexts();
+  await page.getByLabel("Scegli il cliente").selectOption({ label: "Officina Demo" });
+  await page.locator(".form select").filter({ has: page.locator('option[value="last"]') }).selectOption("last");
   await page.locator('.form input[type="month"]').fill("2024-05");
   await page.getByLabel("Motivo").fill("bombola del cliente, collaudo letto male");
   await shot("correct");
@@ -407,6 +411,11 @@ async function main() {
   // Several admin computers: a customer changed from another computer while this page edits it.
   page.on("dialog", (d) => d.accept());
   await click("Clienti");
+  // A long list opens on its letters (0.3.4): only the letters at first, a letter opens its customers.
+  const lettersOnly = (await page.locator(".letter-group:visible").count()) === 0 && (await page.locator("button.letter").allInnerTexts()).join("") === "CO";
+  await click("C");
+  const letterOpened = (await page.locator(".letter-group:visible").count()) === 1 && (await page.getByText("Carpenteria Rossi", { exact: true }).isVisible());
+  await shot("customers-letters");
   await page.getByRole("button", { name: "Modifica", exact: true }).first().click();
   {
     const other = await O.context({ provider, registry: r.address, owner: { address: owner, signTypedData: (dm, ty, v) => controller.signTypedData(dm, ty, v) }, submit: O.relayerSubmitter(relayerUrl, provider), fromBlock: r.block });
@@ -493,6 +502,8 @@ async function main() {
     ["data download: every movement of the documents", csvRows("movements").length > 6 && csvRows("movements").some((r) => r.includes("DDT;2026/118"))],
     ["history shows stock count then collection", /Giacenza[\s\S]*Ritiro/.test(historyText)],
     ["the owner corrects a cylinder: owner and test, the reason in its history (A06)", correctedOk],
+    ["the customers by letter: the letters first, a letter opens its customers (0.3.4)", lettersOnly && letterOpened],
+    ["the owner in two steps: a customer, found by the search (0.3.4)", JSON.stringify(ownerOptionsShown) === JSON.stringify(["Officina Demo"])],
     ["the periodic test filter shows the expired cylinder only", expiredRows.length === 1 && /AR-300/.test(expiredRows[0])],
     ["a change made meanwhile from another computer is noticed, not overwritten", /altro computer/.test(conflictText) && !/Nome da questo computer/.test(conflictText)],
     ["a handover started and cancelled from the page", handoverOk],

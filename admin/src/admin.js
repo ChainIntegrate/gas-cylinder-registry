@@ -800,13 +800,63 @@ function correctionText(l) {
 }
 
 /** The owner corrects a registered cylinder (review A06): a correction document with its reason. */
+/**
+ * Who owns a cylinder, in two steps: ours, a customer or a refill plant; then, for a customer, the
+ * customers by letter with a search (hundreds after an import), for a refill plant the plants.
+ * Returns { el, value() }: value() is "supplier", a counterparty id, or "" when none is chosen yet.
+ */
+function ownerPicker(current) {
+  const tx = t();
+  const cps = st.data.cps.filter((x) => !x.archived || x.id === current);
+  const cur = cps.find((x) => x.id === current);
+  let kind = current === "supplier" ? "supplier" : cur ? cur.type : "supplier";
+  const kindSel = h("select", { "aria-label": tx.ownerKind }, [["supplier", tx.ownerOurs], ["customer", tx.ownerCustomer], ["refill", tx.ownerRefill]].map(([v, n]) => h("option", { value: v, selected: v === kind }, n)));
+  const sub = h("div", { class: "owner-sub" });
+  let pick = null; // the second step's select
+  const draw = () => {
+    sub.replaceChildren();
+    pick = null;
+    if (kind === "supplier") return;
+    const list = cps.filter((x) => x.type === kind);
+    if (!list.length) return sub.append(h("p", { class: "dim small" }, kind === "customer" ? tx.noCustomers : tx.noRefill));
+    pick = h("select", { size: String(Math.min(10, list.length + byLetter(list).length)), "aria-label": kind === "customer" ? tx.chooseCustomerOwner : tx.chooseRefillOwner },
+      byLetter(list).map(([l, xs]) => h("optgroup", { label: l }, xs.map((x) => h("option", { value: x.id, selected: x.id === current }, x.code ? `${x.name} · ${x.code}` : x.name)))));
+    if (list.length > 10) {
+      const q = h("input", {
+        type: "search",
+        class: "search",
+        placeholder: tx.searchCp,
+        oninput: () => {
+          const s = q.value.trim().toLowerCase();
+          for (const g of pick.querySelectorAll("optgroup")) {
+            let any = false;
+            for (const o of g.querySelectorAll("option")) {
+              const x = list.find((y) => y.id === o.value);
+              o.hidden = !!s && !cpSearchText(x).includes(s);
+              any = any || !o.hidden;
+            }
+            g.hidden = !any;
+          }
+        },
+      });
+      sub.append(q);
+    }
+    sub.append(pick);
+  };
+  kindSel.addEventListener("change", () => {
+    kind = kindSel.value;
+    draw();
+  });
+  draw();
+  return { el: h("div", { class: "owner-picker" }, kindSel, sub), value: () => (kind === "supplier" ? "supplier" : pick && pick.value ? pick.value : "") };
+}
+
 function correctForm(c) {
   const tx = t();
   const k = st.correcting;
   const gas = h("select", {}, S.GASES.map((g) => h("option", { value: g, selected: g === c.info.gas }, tx.gases[g])));
   const litres = h("input", { type: "number", inputmode: "decimal", value: c.info.capacityL || "" });
-  const owners = [["supplier", tx.supplier], ...st.data.cps.filter((x) => !x.archived || x.id === c.info.owner).map((x) => [x.id, x.name])];
-  const owner = h("select", {}, owners.map(([v, n]) => h("option", { value: v, selected: v === c.info.owner }, n)));
+  const owner = ownerPicker(c.info.owner);
   const mode = h("select", { onchange: (e) => (k.mode = e.target.value) }, [["due", tx.testDue], ["last", tx.testLast]].map(([v, n]) => h("option", { value: v, selected: v === k.mode }, n)));
   const month = h("input", { type: "month", value: k.month || "", oninput: (e) => (k.month = e.target.value) });
   const years = h("input", { type: "number", min: "1", max: "30", value: c.info.testYears || "", placeholder: String(S.testYearsFor({ gas: c.info.gas }, st.data.settings)) });
@@ -817,7 +867,8 @@ function correctForm(c) {
     if (gas.value !== c.info.gas) changes.gas = gas.value;
     const l = litres.value ? Number(litres.value) : null;
     if (l !== (c.info.capacityL || null)) changes.capacityL = l;
-    if (owner.value !== c.info.owner) changes.owner = owner.value;
+    if (!owner.value()) return say(tx.chooseOwner, "err");
+    if (owner.value() !== c.info.owner) changes.owner = owner.value();
     const y = years.value ? Number(years.value) : undefined;
     if (y !== c.info.testYears) changes.testYears = y;
     const current = c.state && c.state.test ? c.state.test[k.mode] : undefined;
@@ -833,7 +884,7 @@ function correctForm(c) {
     { class: "form" },
     h("label", {}, tx.gas, gas),
     h("label", {}, tx.capacityLitres, litres),
-    h("label", {}, tx.ownedBy, owner),
+    h("div", { class: "label-block" }, h("span", {}, tx.ownedBy), owner.el),
     h("div", { class: "row" }, h("label", {}, tx.testLabel, mode), h("label", {}, tx.month, month), h("label", {}, tx.testYears, years)),
     h("label", {}, tx.reason, reason, h("span", { class: "hint" }, tx.reasonHint)),
     h("div", { class: "row" }, btn(tx.cancel, () => { st.correcting = null; render(); }, "ghost"), btn(tx.save, save, "primary"))
@@ -888,12 +939,41 @@ function cpForm(type, cp) {
 
 /** What a counterparty is found by in the search: name, code, e-mails. */
 const cpSearchText = (c) => [c.name, c.code || "", ...c.emails].join(" ").toLowerCase();
+/** The letter a name is listed under: its first letter without accents, "#" for a digit or a sign. */
+function letterOf(name) {
+  const ch = String(name).trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase();
+  return /[A-Z]/.test(ch) ? ch : "#";
+}
+/** Counterparties by letter: [[letter, [cp…]]…], letters in order, "#" last. */
+function byLetter(list) {
+  const m = new Map();
+  for (const c of list) {
+    const l = letterOf(c.name);
+    if (!m.has(l)) m.set(l, []);
+    m.get(l).push(c);
+  }
+  return [...m.entries()].sort(([a], [b]) => (a === "#") - (b === "#") || a.localeCompare(b));
+}
+const LETTERS_FROM = 20; // a list this long opens on its letters
 
 function cpList(type, title, empty, addLabel) {
   const tx = t();
   const list = st.data.cps.filter((c) => c.type === type && !c.archived); // archived ones stay only for the documents' names
-  // The search hides the rows that do not match, without drawing the page again (the field keeps its focus).
+  // A long list opens on its letters: a letter shows its counterparties. The search looks through all of
+  // them. Both hide and show rows without drawing the page again (the search field keeps its focus).
   const rows = [];
+  const groups = []; // [letter, element, letter button]
+  const lettered = list.length >= LETTERS_FROM;
+  const editingHere = st.editing && st.editing.cp && st.editing.cp.type === type ? letterOf(st.editing.cp.name) : null;
+  st.cpLetter = st.cpLetter || {};
+  if (editingHere) st.cpLetter[type] = editingHere;
+  const showLetters = (q) => {
+    for (const [l, el, b] of groups) {
+      const open = q ? rows.some(([r, text, rl]) => rl === l && text.includes(q)) : st.cpLetter[type] === l;
+      el.style.display = open ? "" : "none";
+      if (b) b.classList.toggle("on", !q && st.cpLetter[type] === l);
+    }
+  };
   const search = list.length > 10
     ? h("input", {
         type: "search",
@@ -902,10 +982,11 @@ function cpList(type, title, empty, addLabel) {
         oninput: (e) => {
           const q = e.target.value.trim().toLowerCase();
           for (const [el, text] of rows) el.style.display = !q || text.includes(q) ? "" : "none";
+          if (lettered) showLetters(q);
         },
       })
     : null;
-  return h(
+  const section = h(
     "section",
     { class: "panel" },
     h("div", { class: "row between" }, h("h2", {}, `${title}${list.length > 10 ? ` (${list.length})` : ""}`),
@@ -915,20 +996,45 @@ function cpList(type, title, empty, addLabel) {
     type === "customer" && st.import ? importPanel() : null,
     st.editing && st.editing.type === type && !st.editing.cp ? cpForm(type, null) : null,
     search,
+    lettered ? h("div", { class: "letters" }, byLetter(list).map(([l, cps]) => {
+      const b = btn(l, () => {
+        st.cpLetter[type] = st.cpLetter[type] === l ? null : l;
+        if (search) search.value = "";
+        for (const [el] of rows) el.style.display = "";
+        showLetters("");
+      }, "letter");
+      b.title = tx.letterCount(cps.length);
+      groups.push([l, null, b]);
+      return b;
+    })) : null,
+    lettered ? h("p", { class: "dim small" }, tx.lettersHint) : null,
     list.length
-      ? list.map((c) => {
-          if (st.editing && st.editing.cp && st.editing.cp.id === c.id) return cpForm(type, c);
-          const el = h(
-                "div",
-                { class: "item" },
-                h("div", {}, h("b", {}, c.name), c.code ? h("span", { class: "chip" }, c.code) : null, h("div", { class: "dim small" }, c.emails.join(", ") || "—")),
-                h("div", { class: "row" }, btn(tx.edit, () => { st.editing = { type, cp: c }; render(); }, "ghost small"), btn(tx.remove, () => confirm(tx.confirmRemove(c.name)) && change(() => O.removeCounterparty(st.ctx, st.keys, c.id, c.raw)), "ghost small danger"))
-              );
-          rows.push([el, cpSearchText(c)]);
+      ? (lettered ? byLetter(list) : [[null, list]]).map(([l, cps]) => {
+          const items = cps.map((c) => cpItem(type, c, rows));
+          if (!lettered) return items;
+          const el = h("div", { class: "letter-group" }, h("h3", { class: "letter-head" }, l), items);
+          const g = groups.find((x) => x[0] === l);
+          g[1] = el;
           return el;
         })
       : h("p", { class: "dim" }, empty)
   );
+  if (lettered) showLetters("");
+  return section;
+}
+
+/** One counterparty of the list (or its form, when it is being edited). */
+function cpItem(type, c, rows) {
+  const tx = t();
+  if (st.editing && st.editing.cp && st.editing.cp.id === c.id) return cpForm(type, c);
+  const el = h(
+    "div",
+    { class: "item" },
+    h("div", {}, h("b", {}, c.name), c.code ? h("span", { class: "chip" }, c.code) : null, h("div", { class: "dim small" }, c.emails.join(", ") || "—")),
+    h("div", { class: "row" }, btn(tx.edit, () => { st.editing = { type, cp: c }; render(); }, "ghost small"), btn(tx.remove, () => confirm(tx.confirmRemove(c.name)) && change(() => O.removeCounterparty(st.ctx, st.keys, c.id, c.raw)), "ghost small danger"))
+  );
+  rows.push([el, cpSearchText(c), letterOf(c.name)]);
+  return el;
 }
 
 // ------------------------------------------------------------------------------------------------
