@@ -55,9 +55,9 @@ management software, and "Mark as invoiced" (with the invoice's number) on the c
 
 ## Still open
 
-- The current spreadsheet's columns, to import today's situation (the cylinders already at the customers
-  with their original delivery date and how far they were invoiced): without it the periods start from the
-  first GasTrace document.
+- No import of the current spreadsheet (decided 2026-12-23: an import is hard to check once in): GasTrace
+  runs beside it from its start, and a cylinder already at a customer counts from its first stock count
+  there (flagged "from a stock count").
 - A customer's price is the same whatever the gas; a Pack 16 has the customer's own Pack 16 price and is
   always a single deposit (per month with the monthly plan, per year with the others; covered by the
   unlimited contract).
