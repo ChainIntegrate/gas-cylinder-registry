@@ -52,6 +52,7 @@ const app = {
   sending: 0, // sends in progress: the app does not lock in the middle of one
   online: navigator.onLine !== false,
   update: null, // a newer release announced by the relayer: { version, url }
+  busy: null, // a wait shown over the screen: opening the data, preparing a document (0.3.6)
 };
 app.outbox = new L.Outbox(app.vault);
 const t = () => T[app.lang];
@@ -132,7 +133,8 @@ async function start() {
   } catch (e) {
     return setView("error", { msg: { text: e.message, cls: "error" } });
   }
-  checkUpdate(); // after the native side: an app installed from Google Play shows no update notice
+  checkUpdate(); // after the native side: an app installed from Google Play shows the Play Store's button
+  if (app.native.onBack) app.native.onBack(goBack);
   const setup = store.get("gcr.setup");
   const st = await deviceKey().status();
   app.phone = st.address || null;
@@ -152,6 +154,38 @@ async function start() {
     return setView("unlock");
   }
   setView("setup");
+}
+
+/**
+ * Android's back button (0.3.6): back a screen, as the app's own Back and Cancel; a document with cylinders
+ * asks first. On the home, setup and lock screens the app goes to the background, as before.
+ */
+function goBack() {
+  if (app.busy) return;
+  const v = app.view;
+  if (v === "doc") return cancelDoc();
+  if (v === "choose" || v === "check" || v === "outbox" || v === "result") return setView("home");
+  if (app.native && app.native.minimize) app.native.minimize();
+}
+
+/** Leaves the document being made; with cylinders on it, after a confirmation. */
+function cancelDoc() {
+  const d = app.doc;
+  if (d && d.busy) return;
+  if (d && d.lines.length && !window.confirm(t().leaveDoc)) return;
+  setView("home");
+}
+
+/** A password field with "Show" (0.3.6): [input, row]. */
+function passwordField(placeholder) {
+  const tx = t();
+  const input = h("input", { type: "password", autocomplete: "off", placeholder });
+  const toggle = btn(tx.showPassword, () => {
+    const shown = input.type === "text";
+    input.type = shown ? "password" : "text";
+    toggle.textContent = shown ? tx.showPassword : tx.hidePassword;
+  }, "small");
+  return [input, h("div", { class: "row pw" }, input, toggle)];
 }
 
 /** A register no longer in use: "Set up again" erases this phone's key and what it kept. */
@@ -297,7 +331,8 @@ async function pollAuthorized() {
 }
 
 async function enterPassword(password) {
-  app.msg = { text: t().unlocking, cls: "note" };
+  app.msg = null;
+  app.busy = t().opening;
   render();
   try {
     const wrap = await app.reg.passwordWrap();
@@ -314,6 +349,7 @@ async function enterPassword(password) {
     app.msg = { text: app.view === "newKey" ? t().newKeyDone : t().setupDone, cls: "ok" };
     await unlock();
   } catch (e) {
+    app.busy = null;
     if (/wrong password/.test(String(e.message))) fail(new Error(t().passwordWrong));
     else fail(e);
   }
@@ -374,8 +410,8 @@ function viewSetup() {
   }
   // 4. data password (typed by the owner)
   if (setup && app.phone && app.authorized) {
-    const pw = h("input", { type: "password", autocomplete: "off", placeholder: tx.password });
-    steps.push(h("section", {}, h("h3", {}, tx.setupStep4), pw, btn(tx.confirm, () => enterPassword(pw.value), "primary")));
+    const [pw, pwRow] = passwordField(tx.password);
+    steps.push(h("section", {}, h("h3", {}, tx.setupStep4), pwRow, btn(tx.confirm, () => enterPassword(pw.value), "primary")));
   }
   return steps;
 }
@@ -387,6 +423,9 @@ function viewSetup() {
 async function unlock() {
   try {
     const hex = await deviceKey().loadDataKey(prompt(t().unlockTitle));
+    // From the fingerprint (or PIN, or pattern) to the home: reading the register takes a while.
+    app.busy = t().opening;
+    render();
     const dek = getBytes(hex);
     try {
       app.reg.keys = await openKeys(dek);
@@ -415,6 +454,11 @@ async function unlock() {
     flushOutbox();
   } catch (e) {
     fail(e);
+  } finally {
+    if (app.busy) {
+      app.busy = null;
+      render();
+    }
   }
 }
 
@@ -437,8 +481,8 @@ async function openKeys(dek) {
 
 function viewNewKey() {
   const tx = t();
-  const pw = h("input", { type: "password", autocomplete: "off", placeholder: tx.password });
-  return [h("h2", {}, tx.newKeyTitle), note(tx.newKeyIntro), pw, btn(tx.confirm, () => enterPassword(pw.value), "primary big")];
+  const [pw, pwRow] = passwordField(tx.password);
+  return [h("h2", {}, tx.newKeyTitle), note(tx.newKeyIntro), pwRow, btn(tx.confirm, () => enterPassword(pw.value), "primary big")];
 }
 
 /** The owner's settings and lists; kept on the phone, encrypted, for when there is no network. */
@@ -537,6 +581,18 @@ function viewHome() {
       pending ? btn(tx.outbox(pending), () => setView("outbox"), "big warn") : null
     ),
     D.isDemoPhone(store) ? note(tx.demoPhone) : null,
+    // This phone's code, as the admin page's Phones lists it (0.3.6): which line is this phone.
+    app.phone
+      ? h("p", { class: "version" }, `${tx.phoneCode}: `, h("code", { class: "phone-code small" }, app.phone.slice(2).match(/.{1,4}/g).join(" ")), " ",
+          btn(tx.copy, async (e) => {
+            try {
+              await navigator.clipboard.writeText(app.phone.slice(2).match(/.{1,4}/g).join(" "));
+              e.target.textContent = tx.copied;
+            } catch {
+              /* select it instead */
+            }
+          }, "small"))
+      : null,
     h("p", { class: "version" }, `GasTrace ${APP_VERSION}`),
   ];
 }
@@ -583,11 +639,10 @@ function viewChoose() {
   const none = h("p", { class: "note" }, tx.noMatch);
   none.style.display = "none"; // through the CSSOM: the app's policy blocks style attributes
   return [
-    h("h2", {}, refill ? tx.chooseRefill : depot ? tx.choosePlace : tx.chooseCustomer),
+    h("div", { class: "titlebar" }, h("h2", {}, refill ? tx.chooseRefill : depot ? tx.choosePlace : tx.chooseCustomer), btn(tx.back, () => setView("home"), "small")),
     search,
     choices.length ? h("div", { class: "menu" }, buttons.map((x) => x[0])) : note(tx.noCounterparties, "warn"),
     search ? none : null,
-    btn(tx.back, () => setView("home")),
   ];
 }
 
@@ -673,7 +728,8 @@ async function sendDocument() {
   const to = recipients();
   for (const e of to) if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return fail(new Error(`${e}?`));
   d.busy = true;
-  app.msg = { text: tx.sending, cls: "note" };
+  app.msg = null;
+  app.busy = tx.preparing;
   render();
   try {
     const now = Math.floor(Date.now() / 1000);
@@ -703,10 +759,12 @@ async function sendDocument() {
       },
     });
     app.outbox.add(item);
+    app.busy = null;
     setView("result", { result: item, doc: null });
     await sendOne(item);
   } catch (e) {
     d.busy = false;
+    app.busy = null;
     fail(e);
   }
 }
@@ -843,7 +901,7 @@ function viewDoc() {
   const anyAnomaly = d.lines.some((l) => l.anomaly);
   const preset = recipients().filter((e) => !d.extra.map((x) => x.trim().toLowerCase()).includes(e));
   return [
-    h("h2", {}, `${{ delivery_note: tx.newDelivery, refill_note: tx.newRefill, stock_count: tx.stockCount }[d.kind]} · ${d.cp.name}`),
+    h("div", { class: "titlebar" }, h("h2", {}, `${{ delivery_note: tx.newDelivery, refill_note: tx.newRefill, stock_count: tx.stockCount }[d.kind]} · ${d.cp.name}`), btn(tx.cancel, cancelDoc, "small")),
     h(
       "div",
       { class: "scanbar" },
@@ -882,7 +940,7 @@ function viewDoc() {
     anyAnomaly
       ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: d.confirmed, onchange: (e) => (d.confirmed = e.target.checked) }), tx.confirmAnomalies)
       : null,
-    h("div", { class: "actions" }, btn(tx.cancel, () => setView("home")), d.lines.length ? btn(tx.send, sendDocument, "primary big") : null),
+    h("div", { class: "actions" }, btn(tx.cancel, cancelDoc), d.lines.length ? btn(tx.send, sendDocument, "primary big") : null),
   ];
 }
 
@@ -1013,7 +1071,7 @@ function viewCheck() {
   const c = app.check;
   const manual = h("input", { type: "text", placeholder: tx.typeSerial, autocapitalize: "characters", spellcheck: "false" });
   return [
-    h("h2", {}, tx.checkTitle),
+    h("div", { class: "titlebar" }, h("h2", {}, tx.checkTitle), btn(tx.back, () => setView("home"), "small")),
     btn(tx.scan, async () => {
       try {
         checkCode(await app.native.scan("any"));
@@ -1041,7 +1099,6 @@ function viewCheck() {
           c.offline ? h("p", { class: "note" }, tx.offline) : null
         )
       : null,
-    btn(tx.back, () => setView("home")),
   ];
 }
 
@@ -1086,6 +1143,7 @@ function render() {
       : null,
     app.msg ? h("p", { class: "msg " + app.msg.cls }, app.msg.text) : null,
     h("main", {}, (views[app.view] || views.loading)()),
+    app.busy ? h("div", { class: "overlay", role: "status", "aria-live": "polite" }, h("div", { class: "spinner" }), h("p", {}, app.busy)) : null,
   ];
   root.replaceChildren(...parts.filter(Boolean));
   if (app.view === "doc") window.scrollTo(0, scroll);

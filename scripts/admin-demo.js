@@ -103,7 +103,8 @@ async function main() {
   allowedOrigins.push(new URL(pageUrl).origin);
 
   const browser = await chromium.launch();
-  const ctxB = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, locale: "it-IT" });
+  // GCR_PHONE=1: the whole test at a phone's width (the page inside ChainIntegrate Account's Android app).
+  const ctxB = await browser.newContext({ viewport: process.env.GCR_PHONE ? { width: 390, height: 844 } : { width: 1280, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, locale: "it-IT" });
   const page = await ctxB.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -359,6 +360,7 @@ async function main() {
   await click("Bombole");
   await see("AR-300");
   await shot("cylinders");
+  const cylindersOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   await page.getByRole("row", { name: /AR-100/ }).click();
   await see("Storia della bombola AR-100");
   await shot("history");
@@ -436,6 +438,9 @@ async function main() {
   const afterMark = (await O.listCounterparties(await O.context({ provider, registry: r.address, fromBlock: r.block }), byPassword.keys)).find((c) => c.name === "Officina Demo");
   await page.getByLabel("Solo i clienti con qualcosa da fatturare").uncheck();
   const markedRow = await page.locator(".dep-table tr", { hasText: "Officina Demo" }).first().innerText();
+  // The list of the range, invoiced and not (0.3.6): the month's periods now invoiced, with the number.
+  const [depDl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /^Scarica l'elenco/ }).click()]);
+  const depRows = fs.readFileSync(await depDl.path(), "utf8").replace(/^\uFEFF/, "").trim().split("\r\n");
   page.once("dialog", (d) => d.accept());
   await page.locator(".dep-table tr", { hasText: "Officina Demo" }).getByRole("button", { name: "Annulla ultima" }).click();
   await done();
@@ -551,7 +556,7 @@ async function main() {
     ["the owner corrects a cylinder: owner and test, the reason in its history (A06)", correctedOk],
     ["the customers by letter: the letters first, a letter opens its customers (0.3.4)", lettersOnly && letterOpened],
     ["the overview's tiles open the cylinders filtered: at the customers, a gas (0.3.6)", tileFilter === "customer" && tileRows === 4 && gasRows.length === 1 && /N2-400/.test(gasRows[0])],
-    ["deposits: the customer's plan, the month's amount, marked as invoiced with its number, undone (0.3.6)", /Mensile · 3,00/.test(depSummary) && /€/.test(depSummary) && afterMark.deposit.plan === "monthly" && afterMark.billing && afterMark.billing.number === "F 2026/1" && /fatturato fino al .*F 2026\/1/.test(markedRow) && afterUndo.billing === undefined],
+    ["deposits: the customer's plan, the month's amount, marked as invoiced with its number, undone (0.3.6)", /Mensile · 3,00/.test(depSummary) && /€/.test(depSummary) && afterMark.deposit.plan === "monthly" && afterMark.billing && afterMark.billing.number === "F 2026/1" && /fatturato fino al .*F 2026\/1/.test(markedRow) && afterUndo.billing === undefined && depRows.length > 1 && depRows.slice(1).every((x) => /;fatturato;F 2026\/1;/.test(x))],
     ["the stock at a customer on a date: shown and downloaded; none before the documents (0.3.5)", /4 bombole alle/.test(stockToday) && /^gastrace-giacenze-officina-demo-\d{4}-\d\d-\d\d\.csv$/.test(stockFile.name) && stockFile.rows.length === 5 && stockFile.rows.slice(1).every((r) => r.startsWith("Officina Demo;"))],
     ["the owner: ours, a refill plant (then which one) or other (0.3.5)", JSON.stringify(ownerKinds) === JSON.stringify(["Nostra", "Di un centro di ricarica", "Altro (cliente)"]) && JSON.stringify(plantsShown) === JSON.stringify(["—", "Centro Ricarica Nord"])],
     ["the periodic test filter shows the expired cylinder only", expiredRows.length === 1 && /AR-300/.test(expiredRows[0])],
@@ -561,6 +566,7 @@ async function main() {
     ["password changed, old one refused", oldRefused],
     ["no technical words on screen", texts.every((x) => !FORBIDDEN.test(x))],
     ["no horizontal scroll at phone width", !overflow],
+    ["the cylinders' list fits the screen (at a phone's width: GCR_PHONE=1)", !cylindersOverflow],
     ["the extension sees the values and names each change (A02/G-04)", catalog && catalog.readCurrent
       ? catalogChecks.some((c) => /^SetData: Preparare la cifratura/.test(c)) &&
         catalogChecks.some((c) => /^SetData: Cambiare la password dei dati/.test(c)) &&

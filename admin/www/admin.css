@@ -84,7 +84,7 @@ table.click tbody tr:hover { background: var(--field); }
 .chip.full { background: rgba(26,138,74,.14); color: var(--ok); }
 .chip.empty { background: var(--chip); }
 .chip.defective { background: rgba(168,101,10,.16); color: var(--warn); }
-@media (max-width: 640px) { table { font-size: 13px; } th:nth-child(5), td:nth-child(5) { display: none; } }
+@media (max-width: 640px) { table { font-size: 13px; } }
 
 details.doc { border-bottom: 1px solid var(--border); padding: 10px 0; }
 details.doc summary { cursor: pointer; }
@@ -195,3 +195,27 @@ button.stat.link:hover, button.stat.link:focus-visible { border-color: var(--acc
 button.stat.link.main { color: #fff; }
 button.bar.link { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; }
 button.bar.link:hover .bl { color: var(--accent); text-decoration: underline; }
+
+/* Phone width (the page inside ChainIntegrate Account's Android app, 0.3.6): the tabs scroll sideways;
+   a table with a header shows each row as a card, its cells labelled by their column (labelTables);
+   other tables scroll sideways inside their panel. */
+@media (max-width: 700px) {
+  .tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tab { white-space: nowrap; flex: none; }
+  table.cards thead { display: none; }
+  table.cards, table.cards tbody, table.cards tr, table.cards td { display: block; width: 100%; box-sizing: border-box; }
+  table.cards tr { border: 1px solid var(--border); border-radius: 10px; margin: 8px 0; padding: 6px 12px; background: var(--panel); }
+  table.cards td { border: 0; padding: 4px 0; display: flex; gap: 12px; justify-content: space-between; align-items: baseline; text-align: right; }
+  table.cards td::before { content: attr(data-label); color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; text-align: left; flex: none; }
+  table.cards td[data-label=""]::before { content: none; }
+  table.cards td[data-label=""] { justify-content: flex-start; }
+  table:not(.cards) { display: block; overflow-x: auto; }
+  .dep-table input.number { width: 100%; max-width: 160px; }
+}
+
+/* An error's popup (0.3.6), and the passwords' Show. */
+.popup { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); z-index: 60; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.25); padding: 12px; display: grid; gap: 10px; }
+.popup .msg { margin: 0; }
+.popup button { justify-self: end; }
+button.pw-toggle { margin: -6px 0 10px; }
+@media (max-width: 700px) { table.cards input[type="checkbox"] { width: auto; flex: none; } }

@@ -371,6 +371,11 @@ Details: [relayer/README.md](relayer/README.md).
   (sample data); the phone is ready at once, its key in the app's storage, no fingerprint. The relayer
   sends that register's e-mails only to its own addresses, with a lower daily limit (`demoRegistries`).
   A copied code opens only that register.
+- **On screen** (0.3.6): Back and Cancel at the top of the customers' list, of a document and of a
+  cylinder's check; Android's back button goes back a screen (a document with cylinders asks first), and
+  to the background on the home; "Opening the data…" over the screen from the fingerprint, PIN or pattern
+  to the home, "Preparing the document…" from Send to the result; the data password can be shown; this
+  phone's code at the bottom of the home (no names of phones: review P-01).
 - **Updates** (0.3.5): when the relayer announces a newer version, the notice's button downloads the
   APK, or, for an app installed from Google Play (0.3.2 and later), opens GasTrace's page in the Play
   Store (**Aggiorna**): Google Play's own updates can come days later.
@@ -416,18 +421,6 @@ Universal Profile.
 
 ## 10. Open points
 
-- **App: the Back button of the customers' list** (next release, asked 2026-12-23): in "Choose the
-  customer" it comes after every customer's button, so with hundreds it is far down the screen. To move:
-  at the top, next to the title (and the search).
-- **App: this phone's code** (next release, asked 2026-12-23): the app shows its phone code only during
-  the setup, so later nobody can tell which line of the admin page's Phones is which phone. To add: the
-  phone's code (groups of four, as at the setup and in the admin page's Phones, without "0x") at the
-  bottom of the home screen, beside the version, with Copy. No name for the phones in the admin page:
-  left out on purpose, so that the register does not link a phone to a driver (review P-01).
-- **App: what happens after the fingerprint** (next release, asked 2026-12-23): after unlocking, the app
-  reads the register (lists, settings, documents to send) for a while with nothing on screen, and the
-  driver does not understand what is going on. To add: a visible "Opening the data…" with a progress
-  indicator from the fingerprint until the home screen, and the same while a document is sent.
 - **Barcode format** of the real labels: the normalization rules may need adjusting (§4.1).
 - **Refill plant documents**: what accompanies a cylinder sent to and back from refilling.
 - **Registering from a computer** (an office entering a stock count): the register allows it (any

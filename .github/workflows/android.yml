@@ -66,6 +66,11 @@ jobs:
           git clone --depth 1 --branch "$UPONBOARDING_REF" https://github.com/ChainIntegrate/up-onboarding ../up-onboarding
           UPONBOARDING_DIR=../up-onboarding node scripts/admin-demo.js
 
+      # The same at a phone's width: the page inside ChainIntegrate Account's Android app.
+      - name: Admin page test, phone width
+        timeout-minutes: 10
+        run: GCR_PHONE=1 UPONBOARDING_DIR=../up-onboarding node scripts/admin-demo.js
+
       # The operator page: ChainIntegrate creates a register from the browser.
       - name: Operator page test
         timeout-minutes: 10

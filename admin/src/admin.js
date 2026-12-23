@@ -113,8 +113,9 @@ function locationText(state) {
   return t().locations[state.location.type](names()[state.location.id] || "?");
 }
 
+/** A message; an error (a form not filled in, a refusal) shows in a popup: nothing was saved (0.3.6). */
 function say(text, cls = "ok") {
-  st.msg = { text, cls };
+  st.msg = { text, cls, unsaved: cls === "err" };
   render();
 }
 
@@ -424,7 +425,7 @@ async function change(fn) {
     }
     st.msg = { text: typeof said === "string" ? said : t().done, cls: "ok" };
   } catch (e) {
-    st.msg = { text: e.plain ? e.message : failText(e), cls: "err" };
+    st.msg = { text: e.plain ? e.message : failText(e), cls: "err", unsaved: true };
     if (e && e.code === "CHANGED") {
       // Another admin computer changed it first: show what is there now.
       st.msg = { text: t().changedElsewhere, cls: "err" };
@@ -1465,19 +1466,20 @@ const periodText = (p) => {
   return `${tx.kinds[p.kind]} ${m(p.from)} – ${m(p.to)}`;
 };
 
+/** The range's periods as CSV, invoiced or not (0.3.6): each with its state and invoice number. */
 function depositsCsv(rows) {
   const tx = t();
   const d = tx.dep;
   const money = (n) => (n === null ? "" : st.lang === "en" ? n.toFixed(2) : n.toFixed(2).replace(".", ","));
   const lines = [];
-  for (const r of rows) for (const p of r.due) lines.push([r.cp.name, r.cp.code || "", d.plans[r.cp.deposit.plan], periodText(p), p.serials.join(" "), p.gas ? tx.gases[p.gas] : "", p.from, p.to, money(p.amount), p.counted ? d.counted : ""]);
-  return E.toCsv([tx.counterparty, tx.export.customerCode, d.plan, d.period, d.serials, tx.gas, d.from, d.to, d.amount, d.note], lines, st.lang === "en" ? "," : ";");
+  for (const r of rows) for (const p of r.listed) lines.push([r.cp.name, r.cp.code || "", d.plans[r.cp.deposit.plan], periodText(p), p.serials.join(" "), p.gas ? tx.gases[p.gas] : "", p.from, p.to, money(p.amount), p.invoiced ? d.stateInvoiced : d.stateDue, p.number || "", p.counted ? d.counted : ""]);
+  return E.toCsv([tx.counterparty, tx.export.customerCode, d.plan, d.period, d.serials, tx.gas, d.from, d.to, d.amount, d.state, d.invoiceNumber, d.note], lines, st.lang === "en" ? "," : ";");
 }
 
 async function markInvoiced(ids) {
   const tx = t();
   const v = st.dep;
-  const end = Dp.lastDayOfMonth(v.month);
+  const end = v.to;
   const at = nowSec();
   const changes = ids.map((id) => {
     const c = st.data.cps.find((x) => x.id === id);
@@ -1511,14 +1513,30 @@ async function markInvoiced(ids) {
 function viewDeposits() {
   const tx = t();
   const d = tx.dep;
-  const v = (st.dep = st.dep || { month: localDay(Date.now()).slice(0, 7), sel: new Set(), numbers: {}, open: null, onlyDue: true });
-  const rows = Dp.month(st.data, v.month, localDay(Date.now()));
+  const today = localDay(Date.now());
+  const v = (st.dep = st.dep || { from: `${today.slice(0, 7)}-01`, to: Dp.lastDayOfMonth(today.slice(0, 7)), sel: new Set(), numbers: {}, open: null, onlyDue: true });
+  const rows = Dp.range(st.data, v.from, v.to, today);
   const noPlan = st.data.cps.filter((c) => c.type === "customer" && !c.archived && !c.deposit).length;
   const shown = rows.filter((r) => !v.onlyDue || r.due.length || st.dep.open === r.cp.id);
   const due = rows.filter((r) => r.due.length);
   const total = Math.round(due.reduce((a, r) => a + r.dueTotal, 0) * 100) / 100;
-  const end = Dp.lastDayOfMonth(v.month);
-  const month = h("input", { type: "month", value: v.month, "aria-label": d.month, onchange: (e) => { if (e.target.value) { v.month = e.target.value; v.sel.clear(); render(); } } });
+  const end = v.to;
+  const dmy = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
+  const setRange = (from, to) => {
+    if (!from || !to || from > to) return say(d.badRange, "err");
+    Object.assign(v, { from, to });
+    v.sel.clear();
+    render();
+  };
+  const fromIn = h("input", { type: "date", value: v.from, "aria-label": d.rangeFrom, onchange: (e) => setRange(e.target.value, v.to) });
+  const toIn = h("input", { type: "date", value: v.to, "aria-label": d.rangeTo, onchange: (e) => setRange(v.from, e.target.value) });
+  // Shortcuts: this month, last month.
+  const monthRange = (k) => {
+    const d0 = new Date();
+    const m = new Date(d0.getFullYear(), d0.getMonth() + k, 1);
+    const ym = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}`;
+    return [`${ym}-01`, Dp.lastDayOfMonth(ym)];
+  };
   const trs = [];
   const search = shown.length > 10
     ? h("input", { type: "search", class: "search", placeholder: tx.searchCp, oninput: (e) => { const q = e.target.value.trim().toLowerCase(); for (const [el, text] of trs) el.style.display = !q || text.includes(q) ? "" : "none"; } })
@@ -1539,7 +1557,7 @@ function viewDeposits() {
     trs.push([tr, cpSearchText(c)]);
     const out = [tr];
     if (v.open === c.id) {
-      const all = Dp.periods(st.data, end < localDay(Date.now()) ? end : localDay(Date.now())).filter((p) => p.cpId === c.id);
+      const all = r.listed;
       out.push(h("tr", { class: "detail" }, h("td", { colspan: "6" },
         all.length
           ? h("table", {}, h("tbody", {}, all.map((p) => h("tr", {}, h("td", {}, periodText(p)), h("td", { class: "mono" }, p.serials.join(" ")), h("td", {}, p.gas ? tx.gases[p.gas] : ""), h("td", {}, p.amount === null ? d.noPrice : eur(p.amount)), h("td", { class: p.invoiced ? "dim" : "warn" }, p.invoiced ? d.invoicedWith(p.number) : d.toInvoice), h("td", { class: "dim small" }, p.counted ? d.counted : "")))))
@@ -1552,14 +1570,16 @@ function viewDeposits() {
     { class: "panel deposits" },
     h("h2", {}, tx.tabs.deposits),
     h("p", { class: "dim" }, d.intro),
-    h("div", { class: "row wrap" }, h("label", {}, d.month, month), h("label", { class: "check" }, h("input", { type: "checkbox", checked: v.onlyDue, onchange: (e) => { v.onlyDue = e.target.checked; render(); } }), d.onlyDue)),
-    h("p", {}, d.summary(due.length, eur(total), `${end.slice(8, 10)}/${end.slice(5, 7)}/${end.slice(0, 4)}`)),
+    h("div", { class: "row wrap" }, h("label", {}, d.rangeFrom, fromIn), h("label", {}, d.rangeTo, toIn),
+      btn(d.thisMonth, () => setRange(...monthRange(0)), "ghost small"), btn(d.lastMonth, () => setRange(...monthRange(-1)), "ghost small"),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: v.onlyDue, onchange: (e) => { v.onlyDue = e.target.checked; render(); } }), d.onlyDue)),
+    h("p", {}, d.summary(due.length, eur(total), dmy(end))),
     noPlan ? h("p", { class: "warn small" }, d.noPlan(noPlan)) : null,
     rows.some((r) => r.missingPrice) ? h("p", { class: "warn small" }, d.missingPrice) : null,
     h("div", { class: "row wrap" },
       btn(d.selectAllDue, () => { for (const r of due) v.sel.add(r.cp.id); render(); }, "ghost small"),
-      btn(d.mark(`${end.slice(8, 10)}/${end.slice(5, 7)}/${end.slice(0, 4)}`), () => { if (!v.sel.size) return say(d.noneSelected, "err"); if (confirm(d.confirmMark(v.sel.size))) markInvoiced([...v.sel]); }, "primary small"),
-      due.length ? btn(d.download, () => saveFile(`gastrace-${tx.export.files.deposits}-${v.month}.csv`, depositsCsv(due)), "small") : null),
+      btn(d.mark(dmy(end)), () => { if (!v.sel.size) return say(d.noneSelected, "err"); if (confirm(d.confirmMark(v.sel.size))) markInvoiced([...v.sel]); }, "primary small"),
+      rows.some((r) => r.listed.length) ? btn(d.download, () => saveFile(`gastrace-${tx.export.files.deposits}-${v.from}-${v.to}.csv`, depositsCsv(rows)), "small") : null),
     search,
     shown.length
       ? h("table", { class: "dep-table" }, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, tx.counterparty), h("th", {}, d.dueCol), h("th", {}, d.invoicedCol), h("th", {}, d.invoiceNumber), h("th", {}, ""))), h("tbody", {}, shown.map(row)))
@@ -1574,6 +1594,48 @@ function viewMain() {
   return [tabs(), problems.length ? h("div", { class: "msg err", role: "status" }, t().problems(problems.length)) : null, v()].filter(Boolean);
 }
 
+// An error's popup goes away at the next touch or key elsewhere on the page, without drawing it again: what
+// is touched (a field to correct, the Save under it) gets the touch as usual.
+for (const ev of ["pointerdown", "keydown", "focusin", "input"]) {
+  document.addEventListener(ev, (e) => {
+    const p = document.querySelector(".popup");
+    if (p && !p.contains(e.target)) {
+      p.remove();
+      st.msg = null;
+    }
+  }, true);
+}
+
+/** Each cell of a table with a header gets its column's name (the cards at phone width, 0.3.6). */
+function labelTables(root) {
+  for (const table of root.querySelectorAll("table")) {
+    const head = table.querySelector(":scope > thead");
+    if (!head) continue;
+    const names = [...head.querySelectorAll("th")].map((th) => th.textContent.trim());
+    for (const tr of table.querySelectorAll(":scope > tbody > tr")) {
+      [...tr.children].forEach((td, i) => {
+        if (!td.hasAttribute("data-label")) td.setAttribute("data-label", td.colSpan > 1 ? "" : names[i] || "");
+      });
+    }
+    table.classList.add("cards");
+  }
+}
+
+/** A "Show" button after each password field (0.3.6): the characters typed can be checked. */
+function showPasswords(root) {
+  for (const input of root.querySelectorAll('input[type="password"]')) {
+    if (input.dataset.pw) continue;
+    input.dataset.pw = "1";
+    const b = btn(t().showPassword, () => {
+      const shown = input.type === "text";
+      input.type = shown ? "password" : "text";
+      b.textContent = shown ? t().showPassword : t().hidePassword;
+    }, "ghost small pw-toggle");
+    const at = input.closest("label") || input;
+    at.after(b);
+  }
+}
+
 function render() {
   const tx = t();
   document.documentElement.lang = st.lang;
@@ -1583,12 +1645,20 @@ function render() {
   root.replaceChildren(
     ...[
       header(),
-      st.msg ? h("div", { class: "msg " + st.msg.cls, role: "status" }, st.msg.text) : null,
+      st.msg && st.msg.cls !== "err" ? h("div", { class: "msg " + st.msg.cls, role: "status" }, st.msg.text) : null,
+      // An error in a popup, in sight wherever the page is scrolled (0.3.6).
+      st.msg && st.msg.cls === "err"
+        ? h("div", { class: "popup", role: "alertdialog", "aria-live": "assertive" },
+            h("div", { class: "msg err" }, st.msg.text, st.msg.unsaved ? h("div", { class: "small" }, tx.nothingSaved) : null),
+            btn("OK", () => { st.msg = null; render(); }, "primary small"))
+        : null,
       h("main", {}, (views[st.view] || viewConnect)()),
       h("footer", {}, tx.footer, " · ", h("a", { href: st.lang === "it" ? "guida.html" : "guide.html", target: "_blank", rel: "noopener" }, tx.guide), " · ", h("a", { href: st.lang === "it" ? "privacy.html" : "privacy-en.html", target: "_blank", rel: "noopener" }, tx.privacy), " · ", tx.support, ": ", h("a", { href: "mailto:info@chainintegrate.it" }, "info@chainintegrate.it")),
       st.busy ? h("div", { class: "busy", role: "status" }, h("span", { class: "spin" }), st.busy) : null,
     ].filter(Boolean)
   );
+  labelTables(root);
+  showPasswords(root);
 }
 
 // After 30 minutes without use the page forgets the data key and the decrypted data and asks the data

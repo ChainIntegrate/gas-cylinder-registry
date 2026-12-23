@@ -8,6 +8,8 @@
 //   deviceKey.remove()                      -> void
 //   installer()                             -> package name | null ("com.android.vending": Google Play)
 //   scan(kind)                              -> text | null           ("qr" or "any" barcode)
+//   onBack(handler)                         -> the Android back button calls handler (0.3.6)
+//   minimize()                              -> the app goes to the background (as Android's back does)
 // In the app they are the DeviceKey plugin (android/.../DeviceKeyPlugin.java) and ML Kit's scanner.
 // In a browser test, window.__GCR_NATIVE__ provides them.
 
@@ -28,6 +30,7 @@ async function loadNative() {
   const { registerPlugin } = require("@capacitor/core");
   const { BarcodeScanner, BarcodeFormat } = require("@capacitor-mlkit/barcode-scanning");
   const DK = registerPlugin("DeviceKey");
+  const { App } = require("@capacitor/app");
   const call = async (f) => {
     try {
       return await f();
@@ -45,6 +48,9 @@ async function loadNative() {
       remove: () => call(() => DK.remove()),
     },
     installer: async () => (await call(() => DK.installer())).installer || null,
+    // With a listener, Android's back button no longer closes the app: the app goes back a screen.
+    onBack: (handler) => App.addListener("backButton", () => handler()),
+    minimize: () => App.minimizeApp().catch(() => {}),
     async scan(kind) {
       // Google's code scanner handles the camera itself: the app needs no camera permission.
       const { available } = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable();

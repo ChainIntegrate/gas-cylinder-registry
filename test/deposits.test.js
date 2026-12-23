@@ -95,6 +95,17 @@ describe("cylinder deposits", function () {
     expect(D.undoMark(D.undoMark(cp.billing))).to.equal(undefined);
   });
 
+  it("a custom range: what is due up to its end, and every period in it, invoiced or not (0.3.6)", function () {
+    const docs = [deliver(at(2027, 1, 10), 1)];
+    const billing = D.markInvoiced(undefined, "2027-01-31", "F 1", at(2027, 2, 1));
+    const r = D.range(data({ plan: "monthly", price: 3 }, docs, { billing }), "2027-01-01", "2027-03-31", "2027-06-30")[0];
+    expect(r.due.map((p) => p.from)).to.deep.equal(["2027-02-01", "2027-03-01"]);
+    expect(r.listed.map((p) => [p.from, p.invoiced])).to.deep.equal([["2027-01-01", true], ["2027-02-01", false], ["2027-03-01", false]]);
+    // A range after the invoiced months: those not listed; the earlier ones still due are.
+    const later = D.range(data({ plan: "monthly", price: 3 }, docs, { billing }), "2027-03-01", "2027-03-31", "2027-06-30")[0];
+    expect(later.listed.map((p) => p.from)).to.deep.equal(["2027-02-01", "2027-03-01"]);
+  });
+
   it("validates the plans", function () {
     expect(S.validateDeposit({ plan: "yearly", price: "40.555" })).to.deep.equal({ plan: "yearly", price: 40.56 });
     expect(() => S.validateDeposit({ plan: "unlimited", price: 10 })).to.throw(/deposit.since/);

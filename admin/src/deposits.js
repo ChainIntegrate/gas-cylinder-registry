@@ -173,6 +173,32 @@ function periods(data, today) {
 }
 
 /**
+ * The deposits of a range of days [from, to] for each customer with a plan (0.3.6): `due` what is to
+ * invoice up to `to` (earlier periods not invoiced included), `listed` every period starting in the range,
+ * invoiced or not, plus the earlier ones still to invoice: what the file lists.
+ * Returns [{ cp, due, listed, dueTotal, missingPrice, invoicedTo, number }], customers with something due first.
+ */
+function range(data, from, to, today) {
+  const list = periods(data, today < to ? today : to);
+  const out = [];
+  for (const c of data.cps) {
+    if (c.type !== "customer" || !c.deposit || c.deposit.plan === "exempt") continue;
+    const mine = list.filter((p) => p.cpId === c.id);
+    const due = mine.filter((p) => !p.invoiced);
+    out.push({
+      cp: c,
+      due,
+      listed: mine.filter((p) => p.from >= from || !p.invoiced),
+      dueTotal: Math.round(due.reduce((a, p) => a + (p.amount || 0), 0) * 100) / 100,
+      missingPrice: due.some((p) => p.amount === null),
+      invoicedTo: c.billing ? c.billing.to : null,
+      number: c.billing ? c.billing.number || null : null,
+    });
+  }
+  return out.sort((a, b) => (b.due.length > 0) - (a.due.length > 0) || a.cp.name.localeCompare(b.cp.name));
+}
+
+/**
  * The deposits of a month for each customer with a plan: what is to invoice up to the month's last day
  * (earlier months not invoiced included) and what was invoiced for it. Returns
  * [{ cp, due: [period], dueTotal, missingPrice, invoicedTo, number }], customers with something due first.
@@ -209,4 +235,4 @@ function undoMark(billing) {
   return { ...prev, history: rest };
 }
 
-module.exports = { stays, periods, month, markInvoiced, undoMark, addYears, lastDayOfMonth, dayOf };
+module.exports = { stays, periods, month, range, markInvoiced, undoMark, addYears, lastDayOfMonth, dayOf };

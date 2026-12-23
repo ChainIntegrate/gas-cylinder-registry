@@ -33,6 +33,7 @@ license texts are in the packages themselves (`node_modules/<package>/LICENSE` a
 | Component | Version | Use | License |
 |---|---|---|---|
 | `@capacitor/core`, `@capacitor/android`, `@capacitor/cli` | 8.5.2 | Android app shell | MIT |
+| `@capacitor/app` | 8.1.3 | The Android back button | MIT |
 | `@capacitor-mlkit/barcode-scanning` | 8.2.1 | Barcode scanning (Google ML Kit's code scanner) | Apache-2.0 |
 | `ethers` | 6.17.0 | Signing, encoding, reading (bundled) | MIT |
 | `esbuild` | 0.28.2 | Bundling | MIT |

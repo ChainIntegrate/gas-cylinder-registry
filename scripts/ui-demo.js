@@ -171,10 +171,34 @@ async function main() {
   await O.setOperator(ctx, typed, true); // the owner: node scripts/owner.js add-phone <code>
   await see("Telefono autorizzato");
   await page.getByPlaceholder("Password dei dati").fill(password);
+  await click("Mostra"); // 0.3.6: the password can be shown
+  const pwShown = (await page.getByPlaceholder("Password dei dati").getAttribute("type")) === "text";
+  await click("Nascondi");
   await shot("password");
   await click("Conferma");
   await see("Argonia Gas Tecnici");
   await shot("home");
+  // 0.3.6: this phone's code on the home, as the admin page lists it.
+  const homeText = await page.locator("#app").innerText();
+  const codeOnHome = homeText.includes(phone.address.slice(2).match(/.{1,4}/g).join(" "));
+  // 0.3.6: Back at the top of the customers' list; Cancel on a document with cylinders asks first.
+  await click("Consegna / ritiro");
+  const backOnTop = (await page.locator(".titlebar button").innerText()) === "Indietro";
+  await click("Officina Demo");
+  await page.getByPlaceholder("Scrivi il codice").fill("AR-300");
+  await click("Aggiungi");
+  await see("AR-300");
+  let asked = null;
+  page.once("dialog", (dlg) => {
+    asked = dlg.message();
+    dlg.dismiss(); // stays on the document
+  });
+  await page.locator(".titlebar").getByRole("button", { name: "Annulla" }).click();
+  await page.waitForTimeout(300);
+  const stayed = await page.getByText("AR-300").first().isVisible();
+  page.once("dialog", (dlg) => dlg.accept());
+  await page.locator(".titlebar").getByRole("button", { name: "Annulla" }).click();
+  await see("Controlla una bombola");
 
   // 2. Stock count at the customer: two cylinders, one left out on purpose.
   await click("Giacenze");
@@ -287,7 +311,7 @@ async function main() {
   await shot("check");
 
   // 5. A new release announced by the relayer: the notice when the network returns.
-  await click("Indietro");
+  await page.locator(".titlebar").getByRole("button", { name: "Indietro" }).click();
   relayerConfig.appRelease = NEWER;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await see("È disponibile una nuova versione di GasTrace (9.9.9)");
@@ -406,6 +430,8 @@ async function main() {
     ["a revoked phone erases its key and data (A09)", removedOnRevoke && afterWipe.length === 0],
     ["a phone on a register no longer in use is set up again, its key erased", staleReset],
     ["the app reads through the relayer's proxy only", relayerRpcUsed],
+    ["the password can be shown; this phone's code on the home (0.3.6)", pwShown && codeOnHome],
+    ["Back at the top of the customers' list; Cancel asks before dropping a document's cylinders (0.3.6)", backOnTop && /Annullare questo documento/.test(asked || "") && stayed],
     ["a demonstration code: only for the demonstration register, its phone authorized, ready at once", demoSigned && demoNoNative],
     ["a stock count at the depot: the cylinder left at the depot, its warning confirmed", depotCounted],
     ["a Pack 16 recorded as such: the gas other with pack 16, read back as Pack 16 (0.3.6)", p16 && p16.gas === "other" && p16.pack === 16 && S.gasKey(p16) === "pack16"],
