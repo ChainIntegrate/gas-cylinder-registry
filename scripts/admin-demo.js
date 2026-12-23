@@ -393,6 +393,17 @@ async function main() {
     downloaded[k] = { name: dl.suggestedFilename(), text: fs.readFileSync(await dl.path(), "utf8") };
   }
   const csvRows = (k) => downloaded[k].text.replace(/^\uFEFF/, "").trim().split("\r\n");
+  // The stock at a customer on a date (0.3.5): today the four cylinders delivered; before the documents none.
+  await page.getByLabel("Cliente", { exact: true }).selectOption({ label: "Officina Demo" });
+  await click("Mostra");
+  await see("bombole alle");
+  const stockToday = await page.locator(".stock-at").innerText();
+  await shot("stock-at");
+  const [stockDl] = await Promise.all([page.waitForEvent("download"), page.locator(".stock-at").getByRole("button", { name: "Scarica", exact: true }).click()]);
+  const stockFile = { name: stockDl.suggestedFilename(), rows: fs.readFileSync(await stockDl.path(), "utf8").replace(/^\uFEFF/, "").trim().split("\r\n") };
+  await page.getByLabel("Data", { exact: true }).fill("2026-01-01");
+  await click("Mostra");
+  await see("0 bombole alle");
 
   // The password: changed from the page; the old one no longer opens the data.
   await click("Impostazioni");
@@ -503,6 +514,7 @@ async function main() {
     ["history shows stock count then collection", /Giacenza[\s\S]*Ritiro/.test(historyText)],
     ["the owner corrects a cylinder: owner and test, the reason in its history (A06)", correctedOk],
     ["the customers by letter: the letters first, a letter opens its customers (0.3.4)", lettersOnly && letterOpened],
+    ["the stock at a customer on a date: shown and downloaded; none before the documents (0.3.5)", /4 bombole alle/.test(stockToday) && /^gastrace-giacenze-officina-demo-\d{4}-\d\d-\d\d\.csv$/.test(stockFile.name) && stockFile.rows.length === 5 && stockFile.rows.slice(1).every((r) => r.startsWith("Officina Demo;"))],
     ["the owner: ours, a refill plant (then which one) or other (0.3.5)", JSON.stringify(ownerKinds) === JSON.stringify(["Nostra", "Di un centro di ricarica", "Altro (cliente)"]) && JSON.stringify(plantsShown) === JSON.stringify(["—", "Centro Ricarica Nord"])],
     ["the periodic test filter shows the expired cylinder only", expiredRows.length === 1 && /AR-300/.test(expiredRows[0])],
     ["a change made meanwhile from another computer is noticed, not overwritten", /altro computer/.test(conflictText) && !/Nome da questo computer/.test(conflictText)],

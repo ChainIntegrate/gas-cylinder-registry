@@ -172,3 +172,10 @@ button.letter.on { background: var(--accent); color: #fff; border-color: var(--a
 .label-block { display: block; color: var(--dim); font-size: 13px; margin: 12px 0; }
 .owner-picker { display: grid; gap: 8px; margin-top: 4px; }
 .owner-picker select[size] { width: 100%; min-height: 120px; }
+
+/* The stock at a customer on a date (0.3.5). */
+.stock-at { display: block; }
+.stock-at .grow { display: grid; gap: 8px; }
+.stock-at label { margin: 0; flex: 1 1 220px; }
+.row.wrap { flex-wrap: wrap; align-items: flex-end; }
+.stock-at table { font-size: 13px; }

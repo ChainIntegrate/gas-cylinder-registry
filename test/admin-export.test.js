@@ -83,3 +83,56 @@ describe("admin page: data download", function () {
     expect(rows(f.cylinders)[0]).to.match(/^Code,Gas,Litres,/);
   });
 });
+
+describe("admin page: stock at a customer on a date (0.3.5)", function () {
+  const A = "0x" + "aa".repeat(20);
+  const B = "0x" + "bb".repeat(20);
+  const R = "0x" + "cc".repeat(20);
+  const tok = (n) => "0x" + String(n).padStart(64, "0");
+  const day = (d) => Date.UTC(2026, 11, d, 10, 0) / 1000;
+  const line = (n, movement, condition = "full") => ({ tokenId: tok(n), serial: `AR-${n}`, gas: "argon", movement, condition });
+  const sdata = {
+    cps: [
+      { id: A, type: "customer", name: "Officina Demo", code: "D-1", emails: [] },
+      { id: B, type: "customer", name: "Carpenteria Rossi", emails: [] },
+      { id: R, type: "refill", name: "Centro Ricarica Nord", emails: [] },
+    ],
+    cyls: [1, 2, 3, 4].map((n) => ({ tokenId: tok(n), info: { serial: `AR-${n}`, gas: "argon", owner: n === 4 ? "0x0000000000000000000000000000000000000001" : "supplier" } })),
+    docs: [
+      // listed newest first, as the page has them: the order comes from the dates
+      { block: 40, document: { kind: "delivery_note", number: "DDT 4", date: day(10), counterparty: A, lines: [line(1, "collection", "empty"), line(3, "delivery")] } },
+      { block: 30, document: { kind: "correction", date: day(6), lines: [{ ...line(2, "correct"), condition: "defective" }], reason: "x" } },
+      { block: 20, document: { kind: "stock_count", date: day(5), counterparty: "0x" + "0".repeat(40), lines: [line(4, "stock_count")] } },
+      { block: 10, document: { kind: "delivery_note", number: "DDT 1", date: day(1), counterparty: A, lines: [line(1, "delivery"), line(2, "delivery")] } },
+      { block: 15, document: { kind: "delivery_note", number: "DDT 2", date: day(2), counterparty: B, lines: [line(4, "delivery")] } },
+      { block: 25, document: { kind: "refill_note", number: "R 1", date: day(3), counterparty: R, lines: [line(3, "to_refill", "empty")] } },
+      { block: 12, document: { kind: "stock_count", date: day(1) + 3600, counterparty: A, lines: [line(2, "stock_count", "empty")] } },
+      { unreadable: true, block: 50 },
+    ],
+  };
+  const end = (d) => Date.UTC(2026, 11, d, 23, 59, 59) / 1000;
+
+  it("rebuilds where each cylinder was at the end of a day, from the documents in date order", function () {
+    expect(E.stockAt(sdata, A, end(1)).rows.map((r) => r.serial)).to.deep.equal(["AR-1", "AR-2"]);
+    expect(E.stockAt(sdata, A, end(9)).rows.map((r) => r.serial)).to.deep.equal(["AR-1", "AR-2"]); // a correction moves nothing
+    expect(E.stockAt(sdata, A, end(10)).rows.map((r) => r.serial)).to.deep.equal(["AR-2", "AR-3"]); // AR-1 collected, AR-3 delivered
+    expect(E.stockAt(sdata, B, end(4)).rows.map((r) => r.serial)).to.deep.equal(["AR-4"]);
+    expect(E.stockAt(sdata, B, end(5)).rows).to.deep.equal([]); // counted at the depot on day 5
+    const all = E.stockAt(sdata, null, end(2));
+    expect(all.rows.map((r) => [r.cpId, r.serial])).to.deep.equal([[A, "AR-1"], [A, "AR-2"], [B, "AR-4"]]);
+    expect(all.skipped).to.equal(1);
+    expect(E.stockAt(sdata, A, end(1)).rows[0]).to.include({ condition: "full", since: day(1), owner: "supplier" });
+    // Counted where it already was: the condition found, still there since it was delivered.
+    expect(E.stockAt(sdata, A, end(1)).rows[1]).to.include({ serial: "AR-2", condition: "empty", since: day(1) });
+  });
+
+  it("makes the CSV: the customer, its code, each cylinder and since when", function () {
+    const f = E.stockAtFile(sdata, T.it, "it", A, "2026-12-10", end(10), (o) => (o === "supplier" ? "dell'azienda" : "di un cliente"));
+    expect(f.name).to.equal("gastrace-giacenze-officina-demo-2026-12-10.csv");
+    expect(f.count).to.equal(2);
+    const r = rows(f);
+    expect(r[0]).to.equal("Cliente / centro;Codice cliente;Codice;Gas;Proprietà;Condizione;Presso il cliente dal;Documento");
+    expect(r[1]).to.match(/^Officina Demo;D-1;AR-2;Argon;dell'azienda;Vuota;2026-12-01 \d\d:00;DDT 1$/);
+    expect(E.stockAtFile(sdata, T.en, "en", null, "2026-12-02", end(2), () => "").name).to.equal("gastrace-stock-all-customers-2026-12-02.csv");
+  });
+});

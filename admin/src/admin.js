@@ -1297,6 +1297,76 @@ function saveFile(name, text) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+/** The local date YYYY-MM-DD of a time in ms. */
+const localDay = (ms) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/**
+ * The stock at a customer on a date (0.3.5): the customer (or every customer) and the day, then the
+ * cylinders there at the end of that day, shown and downloadable.
+ */
+function stockAtPanel() {
+  const tx = t();
+  const e = tx.export;
+  const v = (st.stockAt = st.stockAt || { cpId: "", day: localDay(Date.now()) });
+  const customers = st.data.cps.filter((c) => c.type === "customer");
+  const sel = h("select", { "aria-label": e.stockAtCustomer },
+    h("option", { value: "", selected: !v.cpId }, e.allCustomers),
+    byLetter(customers).map(([l, xs]) => h("optgroup", { label: l }, xs.map((c) => h("option", { value: c.id, selected: c.id === v.cpId }, `${c.name}${c.code ? ` · ${c.code}` : ""}${c.archived ? ` (${tx.export.archived})` : ""}`)))));
+  const search = customers.length > 10
+    ? h("input", {
+        type: "search",
+        class: "search",
+        placeholder: tx.searchCp,
+        oninput: (ev) => {
+          const q = ev.target.value.trim().toLowerCase();
+          for (const g of sel.querySelectorAll("optgroup")) {
+            let any = false;
+            for (const o of g.querySelectorAll("option")) {
+              const c = customers.find((x) => x.id === o.value);
+              o.hidden = !!q && !cpSearchText(c).includes(q);
+              any = any || !o.hidden;
+            }
+            g.hidden = !any;
+          }
+          const first = sel.querySelector("optgroup:not([hidden]) option:not([hidden])");
+          if (q && first) sel.value = first.value;
+        },
+      })
+    : null;
+  const day = h("input", { type: "date", value: v.day, max: localDay(Date.now()), "aria-label": e.stockAtDay });
+  const show = () => {
+    if (!day.value) return say(e.stockAtNeedDay, "err");
+    v.cpId = sel.value;
+    v.day = day.value;
+    const until = Math.floor(new Date(`${day.value}T23:59:59`).getTime() / 1000);
+    const r = E.stockAt(st.data, v.cpId || null, until);
+    v.result = { ...r, until, file: E.stockAtFile(st.data, tx, st.lang, v.cpId || null, day.value, until, ownerText) };
+    render();
+  };
+  const r = v.result;
+  const names = Object.fromEntries(st.data.cps.map((c) => [c.id, c.name]));
+  return h(
+    "div",
+    { class: "item export stock-at" },
+    h("div", { class: "grow" },
+      h("b", {}, e.stockAtTitle),
+      h("div", { class: "dim small" }, e.stockAtWhat),
+      h("div", { class: "row wrap" }, h("label", {}, e.stockAtCustomer, search, sel), h("label", {}, e.stockAtDay, day)),
+      h("div", { class: "row" }, btn(e.stockAtShow, show, "primary small"), r ? btn(e.download, () => saveFile(r.file.name, r.file.text), "small") : null),
+      r ? h("p", {}, e.stockAtCount(r.rows.length, fmtDate(r.until))) : null,
+      r && r.skipped ? h("p", { class: "warn small" }, e.stockAtSkipped(r.skipped)) : null,
+      r && r.rows.length
+        ? h("table", {}, h("thead", {}, h("tr", {}, [v.cpId ? null : tx.counterparty, tx.serial, tx.gas, tx.ownedBy, tx.condition, e.since].filter(Boolean).map((x) => h("th", {}, x)))),
+            h("tbody", {}, r.rows.slice(0, 200).map((x) => h("tr", {}, v.cpId ? null : h("td", {}, names[x.cpId] || "—"), h("td", { class: "mono" }, x.serial), h("td", {}, tx.gases[x.gas]), h("td", {}, ownerText(x.owner)), h("td", {}, tx.conditions[x.condition]), h("td", { class: "dim" }, fmtDate(x.since))))))
+        : null,
+      r && r.rows.length > 200 ? h("p", { class: "dim small" }, e.stockAtMore(r.rows.length - 200)) : null
+    )
+  );
+}
+
 function viewExport() {
   const tx = t();
   const day = new Date().toISOString().slice(0, 10);
@@ -1307,6 +1377,7 @@ function viewExport() {
     { class: "panel" },
     h("h2", {}, tx.tabs.export),
     h("p", {}, tx.export.intro),
+    stockAtPanel(),
     h(
       "div",
       { class: "list" },
