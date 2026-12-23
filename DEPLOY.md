@@ -30,7 +30,8 @@ first installation, kept as the procedure for a new server; on this server they 
 **Since then**: the read proxy through ChainIntegrate's node and app 0.3.1 (step 10); the handover alert
 addresses set from the operator page and the account's name in the page; on 2026-12-21 and 22 the
 privacy notice (step 5), app 0.3.2 and 0.3.3 on Google Play with the demonstration register (step 11):
-the review passed, closed testing open.
+the review passed, closed testing open. On 2026-12-23 app 0.3.6 released, on Google Play's closed
+testing, and announced in `/etc/gcr-relayer/app-release.json` (until then the file still said 0.3.1).
 
 | Part | Where | Port |
 |---|---|---|
