@@ -552,9 +552,37 @@ function viewChoose() {
   // A stock count can also be at the depot (0.3.3).
   const depot = app.doc.kind === "stock_count" ? { id: L.DEPOT_ID, type: "depot", name: tx.depot, emails: [] } : null;
   const choices = depot ? [depot, ...list] : list;
+  // Hundreds of customers (an import, 0.3.4): a search by name or code. It hides the buttons that do not
+  // match, without drawing the screen again (the field keeps its focus).
+  const buttons = choices.map((c) => {
+    const b = btn(c.code ? `${c.name} · ${c.code}` : c.name, () => setView("doc", { doc: { ...app.doc, cp: c } }), "big");
+    return [b, `${c.name} ${c.code || ""}`.toLowerCase(), c === depot];
+  });
+  const search = list.length > 8
+    ? h("input", {
+        type: "search",
+        class: "search",
+        placeholder: tx.searchCustomer,
+        autocomplete: "off",
+        oninput: (e) => {
+          const q = e.target.value.trim().toLowerCase();
+          let shown = 0;
+          for (const [b, text, isDepot] of buttons) {
+            const show = !q || isDepot || text.includes(q);
+            b.style.display = show ? "" : "none";
+            if (show && !isDepot) shown++;
+          }
+          none.style.display = shown ? "none" : "";
+        },
+      })
+    : null;
+  const none = h("p", { class: "note" }, tx.noMatch);
+  none.style.display = "none"; // through the CSSOM: the app's policy blocks style attributes
   return [
     h("h2", {}, refill ? tx.chooseRefill : depot ? tx.choosePlace : tx.chooseCustomer),
-    choices.length ? h("div", { class: "menu" }, choices.map((c) => btn(c.name, () => setView("doc", { doc: { ...app.doc, cp: c } }), "big"))) : note(tx.noCounterparties, "warn"),
+    search,
+    choices.length ? h("div", { class: "menu" }, buttons.map((x) => x[0])) : note(tx.noCounterparties, "warn"),
+    search ? none : null,
     btn(tx.back, () => setView("home")),
   ];
 }

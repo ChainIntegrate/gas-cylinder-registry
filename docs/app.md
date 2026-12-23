@@ -15,6 +15,8 @@ at the top right. It speaks plain words only: cylinders, delivery notes, custome
   confirmed before sending, and are listed in the e-mail.
 - **Stock count**: registers the cylinders already at the depot, a customer or a refill plant when the
   system starts (the depot from 0.3.3);
+- **Choosing the customer**: with more than 8, a search by name or customer code (0.3.4; the code shown
+  next to the name, from the admin page's import);
   no delivery note, no e-mail unless an address is added.
 - **Refill**: cylinders sent to a refill plant and back; a cylinder back tested gets "Tested" and its
   new test month.

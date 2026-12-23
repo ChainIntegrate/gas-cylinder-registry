@@ -430,6 +430,27 @@ async function addCounterparty(ctx, keys, fields) {
 }
 
 /**
+ * Adds several counterparties with one owner signature (an import, 0.3.4): one SetData with an entry each.
+ * `list`: [{ type, name, emails, code? }], at most IMPORT_BATCH. Returns their ids, in order.
+ */
+const IMPORT_BATCH = 30;
+async function addCounterparties(ctx, keys, list) {
+  if (!list.length || list.length > IMPORT_BATCH) throw new Error(`1 to ${IMPORT_BATCH} counterparties at a time`);
+  const ids = [];
+  const dataKeys = [];
+  const values = [];
+  for (const fields of list) {
+    const cpId = hexlify(randomBytes(20));
+    const value = S.validateCounterparty({ v: 1, ...fields });
+    ids.push(cpId);
+    dataKeys.push(S.counterpartyDataKey(cpId));
+    values.push(await S.encryptValue(keys, cpId, "counterparty", value));
+  }
+  await setData(ctx, dataKeys, values);
+  return ids;
+}
+
+/**
  * Changes a counterparty's name or e-mails. With `seen` (the raw value the page showed), refused with code
  * "CHANGED" when another computer changed it meanwhile.
  */
@@ -583,6 +604,8 @@ module.exports = {
   changePassword,
   setOperator,
   addCounterparty,
+  addCounterparties,
+  IMPORT_BATCH,
   updateCounterparty,
   removeCounterparty,
   readCounterparty,

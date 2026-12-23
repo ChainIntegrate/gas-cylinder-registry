@@ -112,6 +112,7 @@ async function main() {
   // The simulated extension: EIP-6963 with ChainIntegrate Account's rdns; typed data checked against the catalog.
   const catalogChecks = [];
   let tampered = null; // the catalog's answer to a SetData whose values do not match its hash
+  let signatureCount = 0; // the owner's signatures (an import: one per batch)
   let fromAccessComputer = false; // the next request comes from an "access" computer: refused (extension 0.6.0)
   const signers = new Set(); // the catalog's signer for GasTrace's requests ("admin" from extension 0.6.0)
   let activeAccount = ethers.Wallet.createRandom().address; // first an account without a register: GasTrace not active yet
@@ -119,6 +120,7 @@ async function main() {
     if (method === "eth_requestAccounts" || method === "eth_accounts") return [activeAccount];
     if (method === "eth_chainId") return "0x" + Number(chainId).toString(16);
     if (method === "eth_signTypedData_v4") {
+      signatureCount++;
       const typed = JSON.parse(params[1]);
       if (ethers.getAddress(params[0]) !== owner) throw new Error("other account");
       if (fromAccessComputer) {
@@ -274,6 +276,32 @@ async function main() {
   await page.getByLabel("Nome", { exact: true }).fill("Centro Ricarica Nord");
   await click("Salva");
   await done();
+
+  // 0.3.4: customers imported from a management software's export (fictional rows, Windows-1252, the
+  // addresses on two lines): 34 new in two batches (30 + 4), "Officina Demo" already there, one e-mail
+  // left out; then the search.
+  const importRows = [
+    "Tipo;Codice;Denominazione;Indirizzo_completo;Telefono_Fax;E_mail;Invio_documenti_in_e_mail;Partita_IVA_Cod_fiscale;Note;Allegati;Recapito_fatture_elettroniche;Saldo",
+    'Azienda;D-000;Officina Demo;"Via Roma 1\r\n25100 Brescia (BS)";;demo@example.com;false;;;;;0,00',
+    ...Array.from({ length: 34 }, (_, i) => `Azienda;D-${String(i + 1).padStart(3, "0")};Cliente Demo ${i + 1} Società;"Via Esempio ${i + 1}\r\n25100 Brescia (BS)";;${i === 5 ? "non-valido" : `cliente${i + 1}@example.com`};false;IT0000000000${i};;;0000000;0,00`),
+  ];
+  const importFile = path.join(os.tmpdir(), `gcr-clienti-${process.pid}.csv`);
+  fs.writeFileSync(importFile, Buffer.from(importRows.join("\r\n") + "\r\n", "latin1"));
+  const chooser = page.waitForEvent("filechooser");
+  await click("Importa da file");
+  await (await chooser).setFiles(importFile);
+  await see("34 clienti nuovi da importare, 1 già presenti (saltati); 1 indirizzi email non validi scartati.");
+  await shot("import-preview");
+  const signaturesBefore = signatureCount;
+  await click("Importa 34 clienti");
+  await see("Importati 34 clienti.");
+  const importBatches = signatureCount - signaturesBefore;
+  fs.unlinkSync(importFile);
+  await page.getByPlaceholder("Cerca per nome, codice o email").fill("d-017");
+  const visible = await page.locator(".item:visible").count();
+  const found = await page.getByText("Cliente Demo 17 Società", { exact: true }).isVisible();
+  await page.getByPlaceholder("Cerca per nome, codice o email").fill("");
+  const imported = (await O.listCounterparties(await O.context({ provider, registry: r.address, fromBlock: r.block }), byPassword.keys)).filter((c) => /^D-\d{3}$/.test(c.code || ""));
   await shot("customers");
 
   // A phone: its setup code (QR) and its authorization by the code the app shows.
@@ -451,13 +479,14 @@ async function main() {
 
   const settings = await O.readSettings(ctxCheck, (await O.unlockWithPassword(ctxCheck, "frase della chiave nuova dopo il telefono")).keys);
   const checks = [
+    ["customers imported from a file: two signatures for 34, codes kept, the one already there skipped, the search", importBatches === 2 && imported.length === 34 && found && visible === 2 /* the match and the refill plant */],
     ["an account without a register: the activation request carries its address", activationRequest],
     ["the account's name from its profile, not its address, at the top of the page", accountNameShown],
     ["the password remembered on this device for an hour opens the page again; Sign out forgets it", rememberedOpens && forgottenOnSignOut],
     ["first sign-in: the page made the data key; the password and the 24 words open it", Buffer.from(byWords.dek).equals(Buffer.from(byPassword.dek))],
     ["locked after 30 minutes unused (A09)", /Open the data/i.test(lockedPage) && !/Overview/.test(lockedPage)],
     ["settings written", settings && settings.company === "Argonia Gas Tecnici" && settings.emails.length === 2],
-    ["customers written", cps.length === 3],
+    ["customers written (3 by hand, 34 imported)", cps.length === 37],
     ["phone authorized", await new ethers.Contract(r.address, O.REGISTRY_ABI, provider).isOperator(phone.address)],
     ["overview counts (6 cylinders: 4 at the customer, 2 back at the depot)", stats[0] === "6" && stats[1] === "2" && stats[2] === "4"],
     ["data download: 6 cylinders in the file", /^gastrace-bombole-\d{4}-\d\d-\d\d\.csv$/.test(downloaded.cylinders.name) && csvRows("cylinders").length === 7 && csvRows("cylinders")[0].startsWith("Codice;Gas;")],

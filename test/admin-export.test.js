@@ -60,7 +60,7 @@ describe("admin page: data download", function () {
 
   it("never lets a spreadsheet run a typed value as a formula", function () {
     const c = rows(E.exportFiles(data, T.it, "it", "d").customers);
-    expect(c[2]).to.equal(`Centro di ricarica;"'=HYPERLINK(""x"")";;attivo`);
+    expect(c[2]).to.equal(`Centro di ricarica;;"'=HYPERLINK(""x"")";;attivo`);
     expect(E.cell("-1")).to.equal("'-1");
     expect(E.cell("@a")).to.equal("'@a");
     expect(E.cell("a\nb")).to.equal('"a\nb"');
@@ -79,7 +79,7 @@ describe("admin page: data download", function () {
   it("uses ',' and English texts in English", function () {
     const f = E.exportFiles(data, T.en, "en", "2026-11-13");
     expect(f.customers.name).to.equal("gastrace-customers-2026-11-13.csv");
-    expect(rows(f.customers)[1]).to.equal('Customer,"Officina Demo; Nord","demo@example.com, ufficio@example.com",active');
+    expect(rows(f.customers)[1]).to.equal('Customer,,"Officina Demo; Nord","demo@example.com, ufficio@example.com",active');
     expect(rows(f.cylinders)[0]).to.match(/^Code,Gas,Litres,/);
   });
 });

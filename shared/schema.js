@@ -179,10 +179,14 @@ function validateCounterparty(x) {
   const emails = Array.isArray(x.emails) ? x.emails.map((e) => text("counterparty.emails", e, 254)) : [];
   if (emails.length > 5) fail("counterparty.emails", "more than 5");
   for (const e of emails) if (!EMAIL.test(e)) fail("counterparty.emails", `"${e}" is not an e-mail address`);
+  // `code`: the customer's code in the supplier's management software (optional, from 0.3.4: an import
+  // keeps it, so that the page's data download matches the management software and drivers search by it).
+  const code = text("counterparty.code", x.code, 20, true);
   return {
     v: 1,
     type: oneOf("counterparty.type", x.type, COUNTERPARTY_TYPES),
     name: text("counterparty.name", x.name, 120),
+    ...(code ? { code } : {}),
     emails,
     ...(x.archived === true ? { archived: true } : {}),
   };

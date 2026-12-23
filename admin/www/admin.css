@@ -157,3 +157,9 @@ label.confirm input { width: auto; margin-top: 2px; }
 .years { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 12px; }
 .years label { margin: 6px 0; }
 select.filter { width: auto; max-width: 100%; }
+
+/* Customers: the search, and the import's preview (0.3.4). */
+input.search { width: 100%; margin: 4px 0 8px; }
+.import { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin: 8px 0 12px; }
+.import table { font-size: 13px; }
+.item .chip { margin-left: 8px; }

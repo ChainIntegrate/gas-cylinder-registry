@@ -153,12 +153,13 @@
     <section class="panel" id="customers">
       <h3>Customers and refill plants</h3>
       <ul>
-        <li><strong>Customers → Add customer</strong>: name and e-mails. The customer's e-mails receive each document about them.</li>
+        <li><strong>Customers → Add customer</strong>: name, the management software's customer code (optional) and e-mails. The customer's e-mails receive each document about them.</li>
+        <li><strong>Import from file</strong>: loads at once the list exported from the management software (a CSV file). The page keeps only the name, code and e-mails, shows a preview with the customers already there and the invalid e-mails, then imports them in batches of 30: <strong>one confirmation in ChainIntegrate Account per batch</strong> (for 970 customers, 33 confirmations). If you stop, choose the same file again: the customers already imported are skipped.</li>
         <li><strong>Add refill plant</strong>: where the cylinders go to be refilled (and tested).</li>
         <li><strong>Edit</strong> changes the name or e-mails; <strong>Remove</strong> archives it: the app no longer offers it, and its documents keep its name.</li>
       </ul>
       <p>Customers and refill plants can have <strong>their own cylinders</strong>: when the driver records a new cylinder, they choose who owns it (see <a href="#new-cylinder">A new cylinder</a>).</p>
-      <p>The driver sees the updated list the next time the app is opened.</p>
+      <p>With many customers, the <strong>Search</strong> field finds them by name, code or e-mail. The driver sees the updated list the next time the app is opened, and searches it in the app by name or code.</p>
       <div class="shots">
         <figure class="screen"><a href="guide-img/page-customers.webp" target="_blank" rel="noopener"><img src="guide-img/page-customers.webp" alt="Customers and refill plants" loading="lazy"></a><figcaption>Customers and refill plants</figcaption></figure>
       </div>
@@ -307,7 +308,7 @@
     <section class="panel" id="delivery">
       <h3>Delivery and collection</h3>
       <ol>
-        <li>Tap <strong>Delivery / collection</strong> and choose the customer.</li>
+        <li>Tap <strong>Delivery / collection</strong> and choose the customer (with many customers, type part of the name or the code in the <strong>Search</strong> field).</li>
         <li>Tap <strong>Scan cylinder</strong> for each cylinder, those you leave and those you take back. If the code cannot be read, use <strong>Type the code</strong>.</li>
         <li>The app proposes the movement by itself:
           <ul>

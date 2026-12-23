@@ -113,8 +113,8 @@ function exportFiles(data, tx, lang, day) {
     ),
     customers: file(
       "customers",
-      [e.type, tx.name, e.emails, e.status],
-      data.cps.map((c) => [c.type === "customer" ? e.customer : e.refill, c.name, c.emails.join(", "), c.archived ? e.archived : e.active])
+      [e.type, e.code, tx.name, e.emails, e.status],
+      data.cps.map((c) => [c.type === "customer" ? e.customer : e.refill, c.code || "", c.name, c.emails.join(", "), c.archived ? e.archived : e.active])
     ),
   };
 }

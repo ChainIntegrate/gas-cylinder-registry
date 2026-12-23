@@ -354,6 +354,8 @@ async function main() {
   await click("Conferma");
   await see("non è più attivo"); // its phone not authorized yet
   await O.setOperator(ctx, demoPhone.address, true); // ChainIntegrate, once, for the demonstration register
+  // Imported customers with their codes (0.3.4): more than 8, so the app offers a search.
+  await O.addCounterparties(ctx, keys, Array.from({ length: 9 }, (_, i) => ({ type: "customer", name: `Cliente Importato ${i + 1}`, code: `D-${101 + i}`, emails: [] })));
   const callsBefore = createCalls;
   await page.getByPlaceholder("GCR1:…").fill(demo);
   await click("Conferma");
@@ -362,6 +364,11 @@ async function main() {
   // A stock count at the depot (0.3.3): AR-300, recorded at the customer, warned and counted there.
   await click("Giacenze");
   await see("Dove fai la giacenza?");
+  await page.getByPlaceholder("Cerca per nome o codice").fill("d-105");
+  const shownAfterSearch = await page.locator(".menu button:visible").allInnerTexts();
+  await page.getByPlaceholder("Cerca per nome o codice").fill("zzz");
+  const noMatchShown = await page.getByText("Nessun cliente trovato.").isVisible();
+  await page.getByPlaceholder("Cerca per nome o codice").fill("");
   await click("Deposito");
   await page.getByPlaceholder("Scrivi il codice").fill("AR-300");
   await click("Aggiungi");
@@ -392,6 +399,7 @@ async function main() {
     ["the app reads through the relayer's proxy only", relayerRpcUsed],
     ["a demonstration code: only for the demonstration register, its phone authorized, ready at once", demoSigned && demoNoNative],
     ["a stock count at the depot: the cylinder left at the depot, its warning confirmed", depotCounted],
+    ["the customers' search: by code, the depot always offered (0.3.4)", JSON.stringify(shownAfterSearch) === JSON.stringify(["Deposito", "Cliente Importato 5 · D-105"]) && noMatchShown],
     ["one e-mail per document (steps 3, 3b and the two refill notes)", mailsBeforeDemo === 4 && /2026\/119/.test(mails[1].subject) && /R-2/.test(mails[3].subject)],
     ["a cylinder back tested: the new test in its state", testedState && testedState.test && testedState.test.last === "2026-11"],
     ["a new cylinder's owner and test, as chosen", n2Info && n2Info.owner !== "supplier" && n2State && n2State.test && n2State.test.unreadable === true && ar301State && ar301State.test.due === "2033-09"],

@@ -153,12 +153,13 @@
     <section class="panel" id="clienti">
       <h3>Clienti e centri di ricarica</h3>
       <ul>
-        <li><strong>Clienti → Aggiungi cliente</strong>: nome e mail. Le mail del cliente ricevono ogni documento che lo riguarda.</li>
+        <li><strong>Clienti → Aggiungi cliente</strong>: nome, codice cliente del gestionale (facoltativo) e mail. Le mail del cliente ricevono ogni documento che lo riguarda.</li>
+        <li><strong>Importa da file</strong>: carica in una volta l'elenco esportato dal gestionale (un file CSV). La pagina tiene solo nome, codice e mail, mostra un'anteprima con i clienti già presenti e le mail non valide, poi li importa a blocchi di 30: <strong>una conferma in ChainIntegrate Account per blocco</strong> (per 970 clienti, 33 conferme). Se ti fermi, scegli di nuovo lo stesso file: i clienti già importati vengono saltati.</li>
         <li><strong>Aggiungi centro di ricarica</strong>: il centro dove mandate le bombole a ricaricare (e a collaudare).</li>
         <li><strong>Modifica</strong> cambia nome o mail; <strong>Togli</strong> lo archivia: l'app non lo propone più, e i suoi documenti restano con il suo nome.</li>
       </ul>
       <p>Clienti e centri di ricarica possono avere <strong>bombole proprie</strong>: quando l'autista registra una bombola nuova sceglie di chi è (vedi <a href="#nuova-bombola">Una bombola nuova</a>).</p>
-      <p>L'autista vede l'elenco aggiornato alla prossima apertura dell'app.</p>
+      <p>Con molti clienti, il campo <strong>Cerca</strong> li trova per nome, codice o mail. L'autista vede l'elenco aggiornato alla prossima apertura dell'app, e nell'app li cerca per nome o codice.</p>
       <div class="shots">
         <figure class="screen"><a href="guide-img/page-customers.webp" target="_blank" rel="noopener"><img src="guide-img/page-customers.webp" alt="Clienti e centri di ricarica" loading="lazy"></a><figcaption>Clienti e centri di ricarica</figcaption></figure>
       </div>
@@ -308,7 +309,7 @@
     <section class="panel" id="consegna">
       <h3>Consegna e ritiro</h3>
       <ol>
-        <li>Tocca <strong>Consegna / ritiro</strong> e scegli il cliente.</li>
+        <li>Tocca <strong>Consegna / ritiro</strong> e scegli il cliente (con molti clienti, scrivi nel campo <strong>Cerca</strong> una parte del nome o il codice).</li>
         <li>Tocca <strong>Inquadra bombola</strong> per ogni bombola, quelle che lasci e quelle che ritiri. Se il codice non si legge, usa <strong>Scrivi il codice</strong>.</li>
         <li>L'app propone da sola il movimento:
           <ul>

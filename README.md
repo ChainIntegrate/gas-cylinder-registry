@@ -8,7 +8,7 @@ app at delivery, collection, stock count and refill, with each cylinder's owner 
 supplier manages the register from a web page; nobody at the supplier ever holds LYX.
 
 **Status: version 2, live on LUKSO mainnet** (since 2026-11-20): the contracts' version 2, the app 0.3.3
-(Google Play closed testing, and the signed APK), the admin and operator pages, the relayer and the
+(Google Play closed testing, and the signed APK; 0.3.4 adds the customers' search), the admin and operator pages, the relayer and the
 privacy notice; a test register with sample data (also Google Play's demonstration register), the first
 supplier's register to follow. The external reviews (2026-11-13, and two of version 2 on 2026-11-20) and
 how each point was handled: [docs/security-review-2026-11.md](docs/security-review-2026-11.md).
@@ -21,7 +21,7 @@ Version 1 served a demo with fictional data and is no longer used ([DESIGN.md §
 | **Contracts** | The register (one LSP8 collection per supplier) and the factory that creates them; version 2 in use | `contracts/` | [DESIGN.md](DESIGN.md) |
 | **Shared library** | Encryption, key wraps and epochs, identifiers, formats, EIP-712 types, the signed e-mail | `shared/` | [DESIGN.md](DESIGN.md) |
 | **Drivers' app "GasTrace"** | Android (Capacitor): scan, deliver, collect, stock count (at the depot, a customer or a refill plant), refill; new cylinders' owner and periodic test; signs with a key kept on the phone; from Google Play or the signed APK; a demonstration code for Google Play's reviewers | `app/`, `android/` | [docs/app.md](docs/app.md), [docs/play-store.md](docs/play-store.md) |
-| **Admin page "GasTrace"** | The supplier's web page: activation request, the data key prepared at the first sign-in, overview, cylinders (owner, periodic test) and their history, corrections, documents, customers, phones, settings, handover, a new data key, data download (CSV); signed in with ChainIntegrate Account (the extension on a computer, or the Android app), showing the account's name; the users' guide and the privacy notice | `admin/` | [docs/admin.md](docs/admin.md) |
+| **Admin page "GasTrace"** | The supplier's web page: activation request, the data key prepared at the first sign-in, overview, cylinders (owner, periodic test) and their history, corrections, documents, customers (imported from the management software's CSV, with their codes), phones, settings, handover, a new data key, data download (CSV); signed in with ChainIntegrate Account (the extension on a computer, or the Android app), showing the account's name; the users' guide and the privacy notice | `admin/` | [docs/admin.md](docs/admin.md) |
 | **Relayer** | Sends the signed operations, pays the gas, sends each document's e-mail, forwards the app's and the pages' reads to ChainIntegrate's node (`/gcr/rpc`), gives an account's public name, alerts when a register's handover starts, announces app releases | `relayer/` | [relayer/README.md](relayer/README.md) |
 | **Operator page** | ChainIntegrate's page (`operator.html`), signed by ChainIntegrate's Universal Profile: creates a supplier's register, sets its handover alert addresses, lists each register with what it still needs | `admin/` | [docs/admin.md](docs/admin.md#the-operator-page-chainintegrate-only) |
 | **ChainIntegrate's tools** | Command line: deploy the factory, hand it to ChainIntegrate's profile, create registers, verify the source, the demonstration code, owner operations for an owner using a key file | `scripts/` | [docs/owner-tools.md](docs/owner-tools.md) |

@@ -102,15 +102,20 @@ periodic test expired.
 Stored in the register's own ERC725Y data, one entry each, encrypted (except the key epoch):
 
 - a counterparty: key LSP2 Mapping `bytes10(keccak256("GCRCounterparty")) + 0x0000 + id` (a random
-  20-byte id); value `{ type: customer | refill, name, emails[], archived? }`, the heading the driver
-  needs and the addresses that receive its documents' e-mails. Removing one archives it (the app no
+  20-byte id); value `{ type: customer | refill, name, code?, emails[], archived? }`, the heading the
+  driver needs, the management software's customer code (0.3.4, kept by an import: the data download and
+  the drivers' search use it) and the addresses that receive its documents' e-mails. Removing one archives it (the app no
   longer offers it), never erases it; each document also keeps the name it was made with (review A21).
 - the settings: key `keccak256("GCRSettings")`; value `{ company, emails[], testYears? }`: the name
   shown by the app and the e-mails, the supplier's own addresses, which receive a copy of every
   document, and the years between periodic tests by gas.
 - the data key's wraps and epochs: `GCRKeyWrap:0`, `GCRKeyWrap:1`, `GCRKeyEpoch`, `GCRKeyRing` (§5).
 
-Only the owner writes them (§6.2), with one signed `SetData` each time; drivers pick from the lists.
+Only the owner writes them (§6.2), with one signed `SetData` each time; drivers pick from the lists. An
+import from a management software's CSV (the admin page, 0.3.4) writes new customers 30 to a `SetData`
+(about 12.6 million gas, one confirmation each), keeping only the name, the code and the e-mails; a code
+already in the register, or the name of a customer entered without a code, is skipped, so importing the
+same file again adds only what is missing.
 Several admin computers may work on one register: the page writes a customer or the settings only if
 nobody changed the entry since it read it (it reads it again before signing and after the write);
 otherwise it says "another computer changed this" and shows the current value. The contract has no such

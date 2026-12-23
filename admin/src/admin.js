@@ -11,6 +11,7 @@ const O = require("../../scripts/lib/owner");
 const D = require("./data");
 const E = require("./export");
 const R = require("./remember");
+const I = require("./import");
 const { T } = require("./i18n");
 const CONFIG = require("../admin-config.json");
 
@@ -52,6 +53,7 @@ const st = {
   busy: null,
   search: "",
   editing: null, // counterparty being edited
+  import: null, // a customers' file read, waiting to be imported (0.3.4)
   history: null, // { serial, entries }
   recovery: false,
   setup: null, // first sign-in: { prepared (data key, 24 words, wraps), checks, answers }
@@ -288,7 +290,7 @@ function signOut() {
   if (st.reg && st.account) R.clear(st.reg.address, st.account); // "Sign out" forgets the remembered key too
   if (st.dek) st.dek.fill(0);
   if (st.setup) st.setup.prepared.dek.fill(0);
-  Object.assign(st, { setup: null, view: "connect", wallet: null, account: null, reg: null, ctx: null, keys: null, dek: null, data: null, msg: null, history: null, editing: null });
+  Object.assign(st, { setup: null, view: "connect", wallet: null, account: null, reg: null, ctx: null, keys: null, dek: null, data: null, msg: null, history: null, editing: null, import: null });
   render();
 }
 
@@ -866,10 +868,11 @@ function viewDocuments() {
 function cpForm(type, cp) {
   const tx = t();
   const name = h("input", { type: "text", value: cp ? cp.name : "" });
+  const code = h("input", { type: "text", value: cp && cp.code ? cp.code : "", maxlength: "20" });
   const emails = h("input", { type: "text", value: cp ? cp.emails.join(", ") : "" });
   const save = () =>
     change(async () => {
-      const fields = { type, name: name.value, emails: emailList(emails.value) };
+      const fields = { type, name: name.value, code: code.value.trim() || undefined, emails: emailList(emails.value) };
       if (cp) await O.updateCounterparty(st.ctx, st.keys, cp.id, fields, cp.raw);
       else await O.addCounterparty(st.ctx, st.keys, fields);
     });
@@ -877,32 +880,135 @@ function cpForm(type, cp) {
     "div",
     { class: "form" },
     h("label", {}, tx.name, name),
+    h("label", {}, tx.code, code, h("span", { class: "hint" }, tx.codeHint)),
     h("label", {}, tx.emails, emails, h("span", { class: "hint" }, tx.emailsHint)),
     h("div", { class: "row" }, btn(tx.cancel, () => { st.editing = null; render(); }, "ghost"), btn(tx.save, save, "primary"))
   );
 }
 
+/** What a counterparty is found by in the search: name, code, e-mails. */
+const cpSearchText = (c) => [c.name, c.code || "", ...c.emails].join(" ").toLowerCase();
+
 function cpList(type, title, empty, addLabel) {
   const tx = t();
   const list = st.data.cps.filter((c) => c.type === type && !c.archived); // archived ones stay only for the documents' names
+  // The search hides the rows that do not match, without drawing the page again (the field keeps its focus).
+  const rows = [];
+  const search = list.length > 10
+    ? h("input", {
+        type: "search",
+        class: "search",
+        placeholder: tx.searchCp,
+        oninput: (e) => {
+          const q = e.target.value.trim().toLowerCase();
+          for (const [el, text] of rows) el.style.display = !q || text.includes(q) ? "" : "none";
+        },
+      })
+    : null;
   return h(
     "section",
     { class: "panel" },
-    h("div", { class: "row between" }, h("h2", {}, title), st.editing ? null : btn("+ " + addLabel, () => { st.editing = { type, cp: null }; render(); }, "ghost small")),
+    h("div", { class: "row between" }, h("h2", {}, `${title}${list.length > 10 ? ` (${list.length})` : ""}`),
+      st.editing || st.import ? null : h("div", { class: "row" },
+        type === "customer" ? btn(tx.importFromFile, pickImport, "ghost small") : null,
+        btn("+ " + addLabel, () => { st.editing = { type, cp: null }; render(); }, "ghost small"))),
+    type === "customer" && st.import ? importPanel() : null,
     st.editing && st.editing.type === type && !st.editing.cp ? cpForm(type, null) : null,
+    search,
     list.length
-      ? list.map((c) =>
-          st.editing && st.editing.cp && st.editing.cp.id === c.id
-            ? cpForm(type, c)
-            : h(
+      ? list.map((c) => {
+          if (st.editing && st.editing.cp && st.editing.cp.id === c.id) return cpForm(type, c);
+          const el = h(
                 "div",
                 { class: "item" },
-                h("div", {}, h("b", {}, c.name), h("div", { class: "dim small" }, c.emails.join(", ") || "—")),
+                h("div", {}, h("b", {}, c.name), c.code ? h("span", { class: "chip" }, c.code) : null, h("div", { class: "dim small" }, c.emails.join(", ") || "—")),
                 h("div", { class: "row" }, btn(tx.edit, () => { st.editing = { type, cp: c }; render(); }, "ghost small"), btn(tx.remove, () => confirm(tx.confirmRemove(c.name)) && change(() => O.removeCounterparty(st.ctx, st.keys, c.id, c.raw)), "ghost small danger"))
-              )
-        )
+              );
+          rows.push([el, cpSearchText(c)]);
+          return el;
+        })
       : h("p", { class: "dim" }, empty)
   );
+}
+
+// ------------------------------------------------------------------------------------------------
+// Importing customers from a file (0.3.4): read in the browser, written in batches of
+// O.IMPORT_BATCH with one signature each. Only the name, the code and the e-mails are kept.
+// ------------------------------------------------------------------------------------------------
+
+function pickImport() {
+  const tx = t();
+  const input = h("input", { type: "file", accept: ".csv,.txt,text/csv,text/plain" });
+  input.addEventListener("change", async () => {
+    const f = input.files && input.files[0];
+    if (!f) return;
+    try {
+      const r = I.readCustomers(new Uint8Array(await f.arrayBuffer()), st.data.cps);
+      st.import = { file: f.name, ...r, batches: I.batches(r.rows, O.IMPORT_BATCH), done: 0 };
+      st.msg = null;
+    } catch (e) {
+      st.import = null;
+      say(e.code === "NO_NAME_COLUMN" ? tx.importNoName : tx.importUnreadable, "err");
+    }
+    render();
+  });
+  input.click();
+}
+
+function importNote(r) {
+  const tx = t();
+  const notes = [];
+  if (r.status === "present") notes.push(tx.importPresent);
+  if (r.status === "duplicate") notes.push(tx.importDuplicate);
+  if (r.status === "invalid") notes.push(r.name ? tx.importInvalid : tx.importNoNameRow);
+  if (r.droppedEmails.length) notes.push(tx.importDropped(r.droppedEmails.join(" ")));
+  return notes.join(" · ");
+}
+
+function importPanel() {
+  const tx = t();
+  const im = st.import;
+  const n = im.counts.new;
+  const flagged = im.rows.filter((r) => r.status !== "new" || r.droppedEmails.length);
+  return h(
+    "div",
+    { class: "form import" },
+    h("h3", {}, tx.importTitle(im.file)),
+    h("p", {}, tx.importSummary(im.counts)),
+    n ? h("p", { class: "dim" }, tx.importHow(im.batches.length)) : null,
+    n ? h("p", { class: "dim small" }, tx.importKept) : null,
+    flagged.length
+      ? h("table", {}, h("tbody", {}, flagged.slice(0, 100).map((r) => h("tr", {}, h("td", { class: "dim" }, String(r.line)), h("td", {}, r.name || "—"), h("td", { class: "mono" }, r.code || ""), h("td", { class: "warn small" }, importNote(r))))))
+      : null,
+    flagged.length > 100 ? h("p", { class: "dim small" }, tx.importMore(flagged.length - 100)) : null,
+    h("div", { class: "row" }, btn(tx.cancel, () => { st.import = null; render(); }, "ghost"), n ? btn(tx.importGo(n), runImport, "primary") : null)
+  );
+}
+
+async function runImport() {
+  const tx = t();
+  const im = st.import;
+  const total = im.batches.reduce((a, b) => a + b.length, 0);
+  const written = () => im.batches.slice(0, im.done).reduce((a, b) => a + b.length, 0);
+  st.msg = null;
+  try {
+    for (; im.done < im.batches.length; im.done++) {
+      st.busy = tx.importBatch(im.done + 1, im.batches.length);
+      render();
+      await O.addCounterparties(st.ctx, st.keys, im.batches[im.done]);
+    }
+    st.msg = { text: tx.importDone(total), cls: "ok" };
+  } catch (e) {
+    // What was written stays; choosing the file again skips it (by its code).
+    st.msg = { text: tx.importStopped(written(), total, e.plain ? e.message : failText(e)), cls: "err" };
+  }
+  st.import = null;
+  st.busy = tx.loading;
+  render();
+  await loadAll().catch(() => {});
+  st.busy = null;
+  lastActive = Date.now(); // the confirmations happened in the extension, not on the page
+  render();
 }
 
 function viewCounterparties() {
@@ -1160,7 +1266,7 @@ function lockIfIdle() {
   if (!st.dek || st.busy || Date.now() - lastActive < LOCK_AFTER_MS) return;
   st.dek.fill(0);
   if (st.setup) st.setup.prepared.dek.fill(0);
-  Object.assign(st, { dek: null, keys: null, data: null, history: null, editing: null, setup: null, view: "unlock", msg: { text: t().lockedIdle, cls: "ok" } });
+  Object.assign(st, { dek: null, keys: null, data: null, history: null, editing: null, import: null, setup: null, view: "unlock", msg: { text: t().lockedIdle, cls: "ok" } });
   render();
   // The idle lock stays; with a key remembered here, "Open again" needs no password until it ends.
   if (st.reg && st.account) R.until(st.reg.address, st.account).then((u) => ((st.rememberedUntil = u), render()));
