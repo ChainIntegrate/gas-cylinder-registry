@@ -416,6 +416,13 @@ Universal Profile.
 
 ## 10. Open points
 
+- **App: the Back button of the customers' list** (next release, asked 2026-12-23): in "Choose the
+  customer" it comes after every customer's button, so with hundreds it is far down the screen. To move:
+  at the top, next to the title (and the search).
+- **App: what happens after the fingerprint** (next release, asked 2026-12-23): after unlocking, the app
+  reads the register (lists, settings, documents to send) for a while with nothing on screen, and the
+  driver does not understand what is going on. To add: a visible "Opening the data…" with a progress
+  indicator from the fingerprint until the home screen, and the same while a document is sent.
 - **Barcode format** of the real labels: the normalization rules may need adjusting (§4.1).
 - **Refill plant documents**: what accompanies a cylinder sent to and back from refilling.
 - **Registering from a computer** (an office entering a stock count): the register allows it (any
